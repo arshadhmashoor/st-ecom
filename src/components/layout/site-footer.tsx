@@ -9,9 +9,10 @@ const columns = [
   { title: "Legal", links: siteConfig.footer.legal },
 ]
 
+// `dark` scopes the espresso tokens from globals.css to the footer only (the site is light-only).
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-border/60 bg-secondary/40">
+    <footer className="dark mt-24 bg-background text-foreground">
       <div className="container-page grid gap-10 py-14 md:grid-cols-[1.5fr_repeat(3,1fr)]">
         <div className="space-y-3">
           <Logo />

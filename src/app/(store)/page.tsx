@@ -23,7 +23,7 @@ export default function HomePage() {
       <section className="relative overflow-hidden">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_70%_20%,oklch(0.9_0.04_70/0.55),transparent_70%)] dark:bg-[radial-gradient(60%_60%_at_70%_20%,oklch(0.35_0.04_60/0.5),transparent_70%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_70%_20%,oklch(0.9_0.04_70/0.55),transparent_70%)]"
         />
         <div className="container-page relative grid min-h-[72vh] items-center gap-12 py-20 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="space-y-8">

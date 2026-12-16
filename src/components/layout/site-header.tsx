@@ -4,7 +4,6 @@ import type { ReactNode } from "react"
 
 import { Logo } from "@/components/layout/logo"
 import { MobileNav } from "@/components/layout/mobile-nav"
-import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { siteConfig } from "@/config/site"
 
@@ -42,7 +41,6 @@ export function SiteHeader({ cartSlot, accountSlot, searchSlot }: SiteHeaderProp
               </Link>
             </Button>
           )}
-          <ThemeToggle />
           <Button variant="ghost" size="icon" className="hidden sm:inline-flex" asChild>
             <Link href="/account/wishlist" aria-label="Wishlist">
               <HeartIcon className="size-[18px]" />
