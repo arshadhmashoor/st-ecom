@@ -6,11 +6,6 @@ export const siteConfig = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   currency: "USD",
   locale: "en-US",
-  demo: {
-    enabled: true,
-    testCard: "4242 4242 4242 4242",
-    message: "Portfolio demo store — no real orders are fulfilled.",
-  },
   nav: [
     { title: "Shop all", href: "/shop" },
     { title: "Home & Living", href: "/category/home-living" },
