@@ -1,6 +1,6 @@
 # ST·ecom — a modern full-stack e-commerce store
 
-> **Live demo:** _coming online — link added on first deploy_ · Payments run in **Stripe test mode** (use card `4242 4242 4242 4242`).
+> **Live demo:** [st-ecom-ver.vercel.app](https://st-ecom-ver.vercel.app) · Payments run in **Stripe test mode** (use card `4242 4242 4242 4242`).
 
 ST-ecom is a premium, responsive online store built as a full-stack portfolio project. It covers the whole commerce loop: catalog, search and filters, product variants, cart, Stripe checkout, order tracking and a private admin dashboard with inventory and sales analytics.
 
