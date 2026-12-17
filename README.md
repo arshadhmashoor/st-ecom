@@ -29,7 +29,8 @@ Every page is built and clickable now, running on sample data. Next, each one is
 - [x] Account: order history with a status timeline and tracking, wishlist, settings; guest order lookup
 - [x] Admin UI: sales dashboard, products with variants and drag-to-reorder media, categories, inventory, orders with status changes and refunds, reviews moderation, customers, email outbox
 - [ ] Neon Postgres + Drizzle behind the same queries, with full-text search
-- [ ] Neon Auth sign-in (email/password + Google), carts merged on sign-in
+- [x] Neon Auth sign-in: email/password and Google, password reset, protected account and admin areas (admins via `ADMIN_EMAILS`)
+- [ ] Carts merged on sign-in
 - [ ] Stripe Checkout with stock reservation, tax and shipping options, webhooks and refunds
 - [ ] ImageKit media uploads
 - [ ] Transactional emails through Resend, recorded in the outbox

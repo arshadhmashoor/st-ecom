@@ -1,5 +1,6 @@
 import "server-only"
 
+import { requireAdmin } from "@/lib/auth/session"
 import { categoryTree } from "@/config/categories"
 import { customers } from "@/lib/mock/customers"
 import { orders } from "@/lib/mock/orders"
@@ -82,6 +83,7 @@ function summary(days: number): RangeSummary {
 }
 
 export async function getDashboard() {
+  await requireAdmin()
   const daily: DailyPoint[] = Array.from({ length: DATA_DAYS }, (_, i) => {
     const age = DATA_DAYS - 1 - i
     const date = daysAgo(age).slice(0, 10)

@@ -1,11 +1,13 @@
 import type { Metadata } from "next"
 
 import { WishlistView } from "@/components/account/wishlist-view"
+import { requireUser } from "@/lib/auth/session"
 import { getProductSummaries } from "@/server/queries/catalog"
 
 export const metadata: Metadata = { title: "Wishlist", robots: { index: false } }
 
 export default async function WishlistPage() {
+  await requireUser("/account/wishlist")
   const products = await getProductSummaries()
   return (
     <div className="space-y-6">

@@ -1,7 +1,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { Suspense } from "react"
 
-import { AuthHeading, SignInForm } from "@/components/auth/auth-forms"
+import { AuthHeading, AuthNotice, SignInForm } from "@/components/auth/auth-forms"
 
 export const metadata: Metadata = { title: "Sign in" }
 
@@ -19,6 +20,9 @@ export default function SignInPage() {
           </>
         }
       />
+      <Suspense>
+        <AuthNotice />
+      </Suspense>
       <SignInForm />
     </>
   )

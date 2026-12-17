@@ -6,6 +6,7 @@ import { createPersistentStore } from "./persistent-store"
 /** The order created by the demo checkout, shown on the success page. */
 export type DemoOrder = {
   orderNumber: string
+  /** Empty for guests: Stripe Checkout collects their email. */
   email: string
   createdAt: string
   lines: CartLine[]

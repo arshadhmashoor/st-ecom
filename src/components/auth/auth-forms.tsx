@@ -1,24 +1,22 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { EyeIcon, EyeOffIcon, MailCheckIcon } from "lucide-react"
+import { AlertCircleIcon, EyeIcon, EyeOffIcon, MailCheckIcon } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useState, type ComponentProps } from "react"
 import { useForm, type FieldValues, type Path, type UseFormReturn } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
+import { authClient, authErrorMessage, nextPath, runAuth } from "@/lib/auth/client"
 import { cn } from "@/lib/utils"
-
-// Demo-only submit handlers: Neon Auth (email/password + Google) replaces them in Milestone 3.
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const DEMO_NOTE = "Demo only: sign-in arrives with Neon Auth. You're browsing as the demo account."
 
 const password = z.string().min(8, "Use at least 8 characters.")
 
@@ -97,6 +95,36 @@ function PasswordField<T extends FieldValues>(props: {
   )
 }
 
+/** A form-level error (wrong password, account exists…), announced to screen readers. */
+function FormError({ message }: { message?: string }) {
+  if (!message) return null
+  return (
+    <Alert variant="destructive" role="alert" className="border-destructive/30">
+      <AlertCircleIcon />
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  )
+}
+
+const notices: Record<string, string> = {
+  callback: "Google sign-in didn't finish. Please try again.",
+  INVALID_TOKEN: "That reset link is invalid or has expired. Request a new one.",
+}
+
+/**
+ * Shows why the visitor was sent back here (an unfinished Google sign-in, an expired link).
+ * Reads the URL, so render it inside <Suspense>.
+ */
+export function AuthNotice() {
+  const error = useSearchParams().get("error")
+  if (!error) return null
+  return (
+    <div className="mb-6">
+      <FormError message={notices[error] ?? "Sign-in didn't finish. Please try again."} />
+    </div>
+  )
+}
+
 function GoogleButton({ label }: { label: string }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -108,9 +136,21 @@ function GoogleButton({ label }: { label: string }) {
       disabled={busy}
       onClick={async () => {
         setBusy(true)
-        await wait(700)
-        setBusy(false)
-        toast("Google sign-in isn't connected yet", { description: DEMO_NOTE })
+        const origin = window.location.origin
+        // Google returns to /auth/callback, where the proxy finishes the sign-in and forwards on.
+        const callbackURL = new URL(`/auth/callback?next=${encodeURIComponent(nextPath())}`, origin).href
+        const { error } = await runAuth(() =>
+          authClient.signIn.social({
+            provider: "google",
+            callbackURL,
+            errorCallbackURL: new URL("/sign-in?error=callback", origin).href,
+          }),
+        )
+        // On success the browser is already leaving for Google, so the spinner stays.
+        if (error) {
+          setBusy(false)
+          toast.error("Google sign-in isn't available right now", { description: authErrorMessage(error) })
+        }
       }}
     >
       {busy ? (
@@ -156,13 +196,35 @@ function Submit({ busy, children, className }: { busy: boolean; children: React.
   )
 }
 
+function CheckInbox({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="space-y-5 rounded-2xl bg-secondary/70 p-6 text-center" role="status">
+      <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-card">
+        <MailCheckIcon className="size-5 text-brand" />
+      </span>
+      <p className="text-sm">{children}</p>
+      <p className="text-xs text-muted-foreground">Nothing yet? Check your spam folder.</p>
+    </div>
+  )
+}
+
+/** After a successful sign-in: go where the visitor was headed and re-render the header with the session. */
+function useFinishSignIn() {
+  const router = useRouter()
+  return () => {
+    router.replace(nextPath())
+    router.refresh()
+  }
+}
+
 /* Sign in */
 
 const signInSchema = z.object({ email: z.email("Enter a valid email."), password: z.string().min(1, "Enter your password.") })
 
 export function SignInForm() {
-  const router = useRouter()
-  const form = useForm({ resolver: zodResolver(signInSchema), defaultValues: { email: "amara.perera@example.com", password: "" } })
+  const finish = useFinishSignIn()
+  const [remember, setRemember] = useState(true)
+  const form = useForm({ resolver: zodResolver(signInSchema), defaultValues: { email: "", password: "" } })
   return (
     <div className="space-y-6">
       <GoogleButton label="Continue with Google" />
@@ -170,14 +232,23 @@ export function SignInForm() {
       <form
         className="space-y-5"
         noValidate
-        onSubmit={form.handleSubmit(async () => {
-          await wait(800)
-          toast.success("Welcome back, Amara", { description: DEMO_NOTE })
-          router.push("/account")
+        onSubmit={form.handleSubmit(async (v) => {
+          const { data, error } = await runAuth(() =>
+            authClient.signIn.email({ email: v.email, password: v.password, rememberMe: remember }),
+          )
+          if (error) {
+            form.setError("root", { message: authErrorMessage(error) })
+            return
+          }
+          const first = data?.user.name?.split(" ")[0]
+          toast.success(first ? `Welcome back, ${first}` : "Welcome back")
+          finish()
         })}
       >
+        <FormError message={form.formState.errors.root?.message} />
         <TextField rhf={form} name="email" label="Email" type="email" autoComplete="email" />
-        <PasswordField rhf={form}
+        <PasswordField
+          rhf={form}
           name="password"
           label="Password"
           autoComplete="current-password"
@@ -188,7 +259,7 @@ export function SignInForm() {
           }
         />
         <div className="flex items-center gap-2">
-          <Checkbox id="remember" defaultChecked />
+          <Checkbox id="remember" checked={remember} onCheckedChange={(v) => setRemember(v === true)} />
           <Label htmlFor="remember" className="font-normal">
             Keep me signed in
           </Label>
@@ -209,12 +280,22 @@ const signUpSchema = z.object({
 })
 
 export function SignUpForm() {
-  const router = useRouter()
+  const finish = useFinishSignIn()
+  const [verifyEmail, setVerifyEmail] = useState<string | null>(null)
   const form = useForm<z.input<typeof signUpSchema>>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { name: "", email: "", password: "", terms: false as unknown as true },
   })
   const termsError = form.formState.errors.terms?.message
+
+  if (verifyEmail) {
+    return (
+      <CheckInbox>
+        We sent a verification link to <strong>{verifyEmail}</strong>. Open it to finish creating your account.
+      </CheckInbox>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <GoogleButton label="Sign up with Google" />
@@ -223,11 +304,30 @@ export function SignUpForm() {
         className="space-y-5"
         noValidate
         onSubmit={form.handleSubmit(async (v) => {
-          await wait(900)
-          toast.success(`Welcome, ${v.name.split(" ")[0]}`, { description: DEMO_NOTE })
-          router.push("/account")
+          const name = v.name.trim()
+          const { data, error } = await runAuth(() =>
+            authClient.signUp.email({
+              name,
+              email: v.email,
+              password: v.password,
+              // Where the email verification link lands, if verification is switched on.
+              callbackURL: new URL("/auth/callback?next=/account", window.location.origin).href,
+            }),
+          )
+          if (error) {
+            form.setError("root", { message: authErrorMessage(error) })
+            return
+          }
+          // No session token means Neon Auth wants the email verified before the first sign-in.
+          if (!data?.token) {
+            setVerifyEmail(v.email)
+            return
+          }
+          toast.success(`Welcome, ${name.split(" ")[0]}`, { description: "Your account is ready." })
+          finish()
         })}
       >
+        <FormError message={form.formState.errors.root?.message} />
         <TextField rhf={form} name="name" label="Full name" autoComplete="name" />
         <TextField rhf={form} name="email" label="Email" type="email" autoComplete="email" />
         <PasswordField rhf={form} name="password" label="Password" autoComplete="new-password" hint="At least 8 characters." />
@@ -269,17 +369,9 @@ export function ForgotPasswordForm() {
 
   if (sentTo) {
     return (
-      <div className="space-y-5 rounded-2xl bg-secondary/70 p-6 text-center">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-card">
-          <MailCheckIcon className="size-5 text-brand" />
-        </span>
-        <p className="text-sm">
-          If an account exists for <strong>{sentTo}</strong>, a reset link is on its way. It expires in 1 hour.
-        </p>
-        <Button variant="outline" asChild className="w-full">
-          <Link href="/reset-password?token=demo">Open the demo reset link</Link>
-        </Button>
-      </div>
+      <CheckInbox>
+        If an account exists for <strong>{sentTo}</strong>, a reset link is on its way. It expires in 1 hour.
+      </CheckInbox>
     )
   }
 
@@ -288,10 +380,22 @@ export function ForgotPasswordForm() {
       className="space-y-5"
       noValidate
       onSubmit={form.handleSubmit(async (v) => {
-        await wait(800)
+        const { error } = await runAuth(() =>
+          authClient.requestPasswordReset({
+            email: v.email,
+            redirectTo: new URL("/reset-password", window.location.origin).href,
+          }),
+        )
+        // Only rate limits and network failures surface; otherwise the reply is the same whether or
+        // not the account exists, so emails can't be probed.
+        if (error && (error.status === 429 || !error.status)) {
+          form.setError("root", { message: authErrorMessage(error) })
+          return
+        }
         setSentTo(v.email)
       })}
     >
+      <FormError message={form.formState.errors.root?.message} />
       <TextField rhf={form} name="email" label="Email" type="email" autoComplete="email" />
       <Submit busy={form.formState.isSubmitting}>Send reset link</Submit>
     </form>
@@ -311,15 +415,32 @@ export function ResetPasswordForm() {
     <form
       className="space-y-5"
       noValidate
-      onSubmit={form.handleSubmit(async () => {
-        await wait(800)
+      onSubmit={form.handleSubmit(async (v) => {
+        // The emailed link lands here as /reset-password?token=…
+        const token = new URLSearchParams(window.location.search).get("token")
+        if (!token) {
+          form.setError("root", { message: notices.INVALID_TOKEN })
+          return
+        }
+        const { error } = await runAuth(() => authClient.resetPassword({ newPassword: v.password, token }))
+        if (error) {
+          form.setError("root", { message: authErrorMessage(error) })
+          return
+        }
         toast.success("Password updated", { description: "Sign in with your new password." })
         router.push("/sign-in")
       })}
     >
+      <FormError message={form.formState.errors.root?.message} />
       <PasswordField rhf={form} name="password" label="New password" autoComplete="new-password" hint="At least 8 characters." />
       <PasswordField rhf={form} name="confirm" label="Confirm new password" autoComplete="new-password" />
       <Submit busy={form.formState.isSubmitting}>Update password</Submit>
+      <p className="text-center text-sm text-muted-foreground">
+        Link expired?{" "}
+        <Link href="/forgot-password" className="font-medium text-foreground underline-offset-4 hover:underline">
+          Send a new one
+        </Link>
+      </p>
     </form>
   )
 }

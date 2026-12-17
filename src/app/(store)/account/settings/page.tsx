@@ -2,12 +2,12 @@ import type { Metadata } from "next"
 
 import { SettingsForms } from "@/components/account/settings-forms"
 import { demoAddress } from "@/lib/mock/customers"
-import { getCurrentUser } from "@/server/queries/orders"
+import { requireUser } from "@/lib/auth/session"
 
 export const metadata: Metadata = { title: "Settings", robots: { index: false } }
 
 export default async function SettingsPage() {
-  const user = await getCurrentUser()
+  const user = await requireUser("/account/settings")
   return (
     <div className="space-y-6">
       <header className="space-y-2">

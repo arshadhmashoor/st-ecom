@@ -1,5 +1,6 @@
 import "server-only"
 
+import { requireAdmin } from "@/lib/auth/session"
 import { categoryTree } from "@/config/categories"
 import { products } from "@/lib/mock/products"
 import { reviews } from "@/lib/mock/reviews"
@@ -24,6 +25,7 @@ export type AdminProductRow = {
 }
 
 export async function getAdminProducts(): Promise<AdminProductRow[]> {
+  await requireAdmin()
   return products.map((p) => ({
     id: p.id,
     slug: p.slug,
@@ -41,6 +43,7 @@ export async function getAdminProducts(): Promise<AdminProductRow[]> {
 }
 
 export async function getAdminProduct(id: string): Promise<Product | undefined> {
+  await requireAdmin()
   return products.find((p) => p.id === id)
 }
 
@@ -60,6 +63,7 @@ export type InventoryRow = {
 }
 
 export async function getInventory(): Promise<InventoryRow[]> {
+  await requireAdmin()
   return products
     .filter((p) => p.status !== "archived")
     .flatMap((p) =>
@@ -77,6 +81,7 @@ export async function getInventory(): Promise<InventoryRow[]> {
 }
 
 export async function getCategoryRows() {
+  await requireAdmin()
   return categoryTree.map((d) => ({
     slug: d.slug,
     name: d.name,
@@ -93,6 +98,7 @@ export async function getCategoryRows() {
 export type AdminReviewRow = Review & { productName: string; productSlug: string; image: string }
 
 export async function getAdminReviews(): Promise<AdminReviewRow[]> {
+  await requireAdmin()
   return reviews.map((r) => {
     const p = products.find((x) => x.id === r.productId)!
     return { ...r, productName: p.name, productSlug: p.slug, image: p.media[0].url }

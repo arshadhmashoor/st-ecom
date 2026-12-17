@@ -3,6 +3,7 @@
 import { HeartIcon, LayoutDashboardIcon, LogOutIcon, PackageIcon, SettingsIcon, UserIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useState } from "react"
 import { toast } from "sonner"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -16,11 +17,42 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { authClient, runAuth } from "@/lib/auth/client"
 import { initials } from "@/lib/format"
 
-/** Header account menu. The demo account is always signed in until Neon Auth lands (Milestone 3). */
-export function AccountMenu({ user }: { user: { name: string; email: string; role: "customer" | "admin" } }) {
+/** Signs out, then reloads server-rendered parts (header, account pages) without the session. */
+export function useSignOut() {
   const router = useRouter()
+  const [pending, setPending] = useState(false)
+  async function signOut() {
+    setPending(true)
+    const { error } = await runAuth(() => authClient.signOut())
+    setPending(false)
+    if (error) {
+      toast.error("Couldn't sign you out", { description: "Check your connection and try again." })
+      return
+    }
+    toast("Signed out", { description: "See you soon." })
+    router.push("/")
+    router.refresh()
+  }
+  return { signOut, pending }
+}
+
+/** Shown to signed-out visitors (and while the session streams in). */
+export function SignInLink() {
+  return (
+    <Button variant="ghost" size="icon" className="hover:text-brand" asChild>
+      <Link href="/sign-in" aria-label="Sign in">
+        <UserIcon className="size-4.5" />
+      </Link>
+    </Button>
+  )
+}
+
+/** Header menu for a signed-in shopper; the admin link shows for admins only. */
+export function AccountMenu({ user }: { user: { name: string; email: string; role: "customer" | "admin" } }) {
+  const { signOut, pending } = useSignOut()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -62,12 +94,7 @@ export function AccountMenu({ user }: { user: { name: string; email: string; rol
           </>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() => {
-            toast("Signed out", { description: "Demo only: sign-in arrives with Neon Auth." })
-            router.push("/sign-in")
-          }}
-        >
+        <DropdownMenuItem disabled={pending} onSelect={signOut}>
           <LogOutIcon />
           Sign out
         </DropdownMenuItem>

@@ -19,7 +19,8 @@ import { formatPrice } from "@/lib/money"
 
 const TAX_RATE = 0.07
 
-export function CartView({ email }: { email: string }) {
+/** `email` is the signed-in shopper's; guests give theirs on the Stripe page. */
+export function CartView({ email = "" }: { email?: string }) {
   const router = useRouter()
   const { lines, subtotalCents, count } = useCart()
   const [method, setMethod] = useState<"standard" | "express">("standard")

@@ -4,7 +4,8 @@ import Link from "next/link"
 
 import { OrderLookupForm } from "@/components/orders/order-lookup-form"
 import { Breadcrumbs } from "@/components/store/page-header"
-import { getCurrentUser, getCustomerOrders } from "@/server/queries/orders"
+import { demoUser } from "@/lib/mock/customers"
+import { getCustomerOrders } from "@/server/queries/orders"
 
 export const metadata: Metadata = {
   title: "Track an order",
@@ -12,8 +13,8 @@ export const metadata: Metadata = {
 }
 
 export default async function OrderLookupPage() {
-  const user = await getCurrentUser()
-  const [latest] = await getCustomerOrders(user.id)
+  // A sample order the form can prefill, so the lookup can be tried without placing one.
+  const [latest] = await getCustomerOrders(demoUser.id)
 
   return (
     <div className="container-page pt-8 pb-24 sm:pt-10">

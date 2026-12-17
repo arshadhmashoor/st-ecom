@@ -1,18 +1,29 @@
 import "server-only"
 
+import { requireAdmin } from "@/lib/auth/session"
 import { customers, demoUser } from "@/lib/mock/customers"
 import { emailLog } from "@/lib/mock/emails"
 import { orders } from "@/lib/mock/orders"
 import { PAID_STATUSES } from "@/lib/orders"
 import type { Customer, EmailLogEntry, Order, OrderStatus } from "@/lib/types"
 
-/** The signed-in user. Neon Auth replaces this in Milestone 3; for now the demo account is always signed in. */
-export async function getCurrentUser(): Promise<Customer> {
-  return demoUser
-}
-
 export async function getCustomerOrders(customerId: string): Promise<Order[]> {
   return orders.filter((o) => o.customerId === customerId)
+}
+
+/**
+ * Order history for a signed-in account. Checkout isn't connected yet, so every account sees the
+ * sample history; the order pages say so. Swap in a query by user id once orders are stored.
+ */
+export async function getAccountOrders(userId: string): Promise<Order[]> {
+  void userId
+  return getCustomerOrders(demoUser.id)
+}
+
+/** One order from the account's history, or undefined when it isn't theirs. */
+export async function getAccountOrder(userId: string, orderNumber: string): Promise<Order | undefined> {
+  const mine = await getAccountOrders(userId)
+  return mine.find((o) => o.orderNumber === orderNumber.toUpperCase())
 }
 
 export async function getOrderByNumber(orderNumber: string): Promise<Order | undefined> {
@@ -20,6 +31,7 @@ export async function getOrderByNumber(orderNumber: string): Promise<Order | und
 }
 
 export async function getOrderById(id: string): Promise<Order | undefined> {
+  await requireAdmin()
   return orders.find((o) => o.id === id)
 }
 
@@ -43,6 +55,7 @@ export const ADMIN_PAGE_SIZE = 15
 export type OrderListFilters = { status?: OrderStatus | "all"; q?: string; page: number }
 
 export async function listOrders(filters: OrderListFilters) {
+  await requireAdmin()
   const q = filters.q?.trim().toLowerCase()
   const matching = orders.filter((o) => {
     if (filters.status && filters.status !== "all" && o.status !== filters.status) return false
@@ -67,6 +80,7 @@ export async function listOrders(filters: OrderListFilters) {
 export type CustomerRow = Customer & { orderCount: number; totalSpentCents: number; lastOrderAt?: string }
 
 export async function listCustomers(): Promise<CustomerRow[]> {
+  await requireAdmin()
   return customers
     .map((c) => {
       const mine = orders.filter((o) => o.customerId === c.id && PAID_STATUSES.includes(o.status))
@@ -81,5 +95,6 @@ export async function listCustomers(): Promise<CustomerRow[]> {
 }
 
 export async function getEmailLog(): Promise<EmailLogEntry[]> {
+  await requireAdmin()
   return emailLog
 }

@@ -1,18 +1,19 @@
 import Link from "next/link"
+import { Suspense } from "react"
 
 import { CartButton } from "@/components/cart/cart-button"
-import { AccountMenu } from "@/components/layout/account-menu"
+import { AccountMenu, SignInLink } from "@/components/layout/account-menu"
 import { Logo } from "@/components/layout/logo"
 import { MobileNav } from "@/components/layout/mobile-nav"
 import { WishlistLink } from "@/components/layout/wishlist-link"
 import { SearchCommand } from "@/components/search/search-command"
 import { siteConfig } from "@/config/site"
 import { getSearchIndex } from "@/server/queries/catalog"
-import { getCurrentUser } from "@/server/queries/orders"
+import { getCurrentUser } from "@/lib/auth/session"
 
 // `dark` applies the royal-black + gold brand tokens from globals.css; page content stays light.
 export async function SiteHeader() {
-  const [index, user] = await Promise.all([getSearchIndex(), getCurrentUser()])
+  const index = await getSearchIndex()
 
   return (
     <header className="dark sticky top-0 z-40 border-b border-brand/25 bg-background text-foreground">
@@ -26,7 +27,9 @@ export async function SiteHeader() {
 
         <div className="flex items-center justify-end gap-1">
           <WishlistLink />
-          <AccountMenu user={{ name: user.name, email: user.email, role: user.role }} />
+          <Suspense fallback={<SignInLink />}>
+            <HeaderAccount />
+          </Suspense>
           <CartButton />
         </div>
       </div>
@@ -44,4 +47,11 @@ export async function SiteHeader() {
       </nav>
     </header>
   )
+}
+
+/** Streams in after the static header: the account menu when signed in, otherwise a sign-in link. */
+async function HeaderAccount() {
+  const user = await getCurrentUser()
+  if (!user) return <SignInLink />
+  return <AccountMenu user={{ name: user.name, email: user.email, role: user.role }} />
 }

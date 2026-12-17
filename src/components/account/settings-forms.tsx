@@ -5,25 +5,31 @@ import { useRouter } from "next/navigation"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
+import { authClient, authErrorMessage, runAuth } from "@/lib/auth/client"
 import type { Address } from "@/lib/types"
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Submit handler with a busy flag; `run` returns false to keep the form as it is. */
+function useAction(run: (data: FormData, form: HTMLFormElement) => Promise<boolean | void>) {
+  const [saving, setSaving] = useState(false)
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    setSaving(true)
+    try {
+      await run(new FormData(form), form)
+    } finally {
+      setSaving(false)
+    }
+  }
+  return { saving, onSubmit }
+}
 
 function Card({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
@@ -46,6 +52,7 @@ function Field({ id, label, ...props }: { id: string; label: string } & React.Co
   )
 }
 
+/** For the address and email preferences, which are sample-only until the database is connected. */
 function useSave(message: string) {
   const [saving, setSaving] = useState(false)
   async function onSubmit(e: FormEvent) {
@@ -69,31 +76,49 @@ function SaveButton({ saving, children = "Save changes" }: { saving: boolean; ch
 
 export function SettingsForms({ user, address }: { user: { name: string; email: string }; address: Address }) {
   const router = useRouter()
-  const profile = useSave("Profile updated")
-  const pwd = useSave("Password changed")
+  const profile = useAction(async (data) => {
+    const name = String(data.get("name") ?? "").trim()
+    if (name.length < 2) return void toast.error("Enter your full name.")
+    const { error } = await runAuth(() => authClient.updateUser({ name }))
+    if (error) return void toast.error("Couldn't update your profile", { description: authErrorMessage(error) })
+    toast.success("Profile updated")
+    router.refresh()
+  })
+  const pwd = useAction(async (data, form) => {
+    const currentPassword = String(data.get("current-password") ?? "")
+    const newPassword = String(data.get("new-password") ?? "")
+    if (!currentPassword) return void toast.error("Enter your current password.")
+    if (newPassword.length < 8) return void toast.error("Use at least 8 characters for the new password.")
+    if (newPassword !== data.get("confirm-password")) return void toast.error("The new passwords don't match.")
+    const { error } = await runAuth(() => authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true }))
+    if (error) return void toast.error("Couldn't change your password", { description: authErrorMessage(error) })
+    form.reset()
+    toast.success("Password changed", { description: "Other devices have been signed out." })
+  })
   const addr = useSave("Address saved")
-  const [confirm, setConfirm] = useState("")
   const [prefs, setPrefs] = useState({ orders: true, newsletter: false, restock: true })
 
   return (
     <div className="space-y-6">
       <Card title="Profile" description="Your name and email appear on orders and receipts.">
         <form className="space-y-4" onSubmit={profile.onSubmit}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="name" label="Full name" defaultValue={user.name} autoComplete="name" />
-            <Field id="phone" label="Phone (optional)" type="tel" placeholder="(201) 555-0123" autoComplete="tel" />
+          <Field id="name" name="name" label="Full name" defaultValue={user.name} autoComplete="name" required minLength={2} />
+          <div className="grid gap-2">
+            <Field id="email" label="Email" type="email" value={user.email} readOnly aria-describedby="email-hint" className="h-10 bg-muted/50" />
+            <p id="email-hint" className="text-xs text-muted-foreground">
+              Your sign-in email. Contact us if you need to change it.
+            </p>
           </div>
-          <Field id="email" label="Email" type="email" defaultValue={user.email} autoComplete="email" />
           <SaveButton saving={profile.saving} />
         </form>
       </Card>
 
       <Card title="Password" description="Use at least 8 characters. You'll stay signed in on this device.">
         <form className="space-y-4" onSubmit={pwd.onSubmit}>
-          <Field id="current-password" label="Current password" type="password" autoComplete="current-password" />
+          <Field id="current-password" name="current-password" label="Current password" type="password" autoComplete="current-password" />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="new-password" label="New password" type="password" autoComplete="new-password" />
-            <Field id="confirm-password" label="Confirm new password" type="password" autoComplete="new-password" />
+            <Field id="new-password" name="new-password" label="New password" type="password" autoComplete="new-password" />
+            <Field id="confirm-password" name="confirm-password" label="Confirm new password" type="password" autoComplete="new-password" />
           </div>
           <SaveButton saving={pwd.saving}>Change password</SaveButton>
         </form>
@@ -142,39 +167,16 @@ export function SettingsForms({ user, address }: { user: { name: string; email: 
         <div className="space-y-1">
           <h2 className="text-xl">Delete account</h2>
           <p className="max-w-md text-sm text-muted-foreground">
-            Your profile, wishlist and saved addresses are removed. Past orders are kept without your name for our records.
+            Email us from your sign-in address and we&apos;ll delete your account and profile within 7 days. Past orders are
+            kept without your name for our records.
           </p>
         </div>
-        <AlertDialog onOpenChange={() => setConfirm("")}>
-          <AlertDialogTrigger asChild>
-            <Button variant="destructive">
-              <Trash2Icon data-icon="inline-start" />
-              Delete account
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This can&apos;t be undone. Type <strong>DELETE</strong> to confirm.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-label="Type DELETE to confirm" />
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep my account</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={confirm !== "DELETE"}
-                className="bg-destructive text-white hover:bg-destructive/90"
-                onClick={() => {
-                  toast("Account deleted", { description: "Demo only: nothing was actually removed." })
-                  router.push("/")
-                }}
-              >
-                Delete account
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <Button variant="destructive" asChild>
+          <a href={`mailto:hello@example.com?subject=${encodeURIComponent("Delete my account")}&body=${encodeURIComponent(`Please delete the account for ${user.email}.`)}`}>
+            <Trash2Icon data-icon="inline-start" />
+            Request deletion
+          </a>
+        </Button>
       </section>
     </div>
   )

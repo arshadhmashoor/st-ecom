@@ -2,9 +2,9 @@
 
 import { HeartIcon, LayoutDashboardIcon, LogOutIcon, PackageIcon, SettingsIcon, UserIcon } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { usePathname } from "next/navigation"
 
+import { useSignOut } from "@/components/layout/account-menu"
 import { cn } from "@/lib/utils"
 
 const items = [
@@ -18,7 +18,7 @@ const linkClass =
   "flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors hover:bg-secondary hover:text-foreground"
 
 function NavLinks({ active, isAdmin }: { active?: string; isAdmin: boolean }) {
-  const router = useRouter()
+  const { signOut, pending } = useSignOut()
   return (
     <ul className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:px-0">
       {items.map(({ href, label, icon: Icon }) => {
@@ -47,11 +47,9 @@ function NavLinks({ active, isAdmin }: { active?: string; isAdmin: boolean }) {
       <li>
         <button
           type="button"
-          className={cn(linkClass, "w-full text-muted-foreground")}
-          onClick={() => {
-            toast("Signed out", { description: "Demo only: sign-in arrives with Neon Auth." })
-            router.push("/sign-in")
-          }}
+          className={cn(linkClass, "w-full text-muted-foreground disabled:opacity-60")}
+          disabled={pending}
+          onClick={signOut}
         >
           <LogOutIcon className="size-4" />
           Sign out

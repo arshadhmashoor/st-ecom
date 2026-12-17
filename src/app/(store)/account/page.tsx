@@ -6,18 +6,20 @@ import { LastOrderNotice } from "@/components/account/last-order-notice"
 import { OrderCard } from "@/components/account/order-card"
 import { WishlistCount } from "@/components/account/wishlist-count"
 import { AddressBlock, OrderTimeline } from "@/components/orders/order-parts"
+import { SampleBadge } from "@/components/account/sample-badge"
 import { Button } from "@/components/ui/button"
+import { requireUser } from "@/lib/auth/session"
 import { demoAddress } from "@/lib/mock/customers"
 import { formatDate } from "@/lib/format"
 import { formatPrice } from "@/lib/money"
 import { PAID_STATUSES } from "@/lib/orders"
-import { getCurrentUser, getCustomerOrders } from "@/server/queries/orders"
+import { getAccountOrders } from "@/server/queries/orders"
 
 export const metadata: Metadata = { title: "My account", robots: { index: false } }
 
 export default async function AccountPage() {
-  const user = await getCurrentUser()
-  const orders = await getCustomerOrders(user.id)
+  const user = await requireUser()
+  const orders = await getAccountOrders(user.id)
   const active = orders.find((o) => ["paid", "processing", "shipped"].includes(o.status))
   const spent = orders.filter((o) => PAID_STATUSES.includes(o.status)).reduce((s, o) => s + o.totalCents - o.refundedCents, 0)
 
@@ -72,7 +74,10 @@ export default async function AccountPage() {
 
       <section className="space-y-4">
         <div className="flex items-end justify-between">
-          <h2 className="text-2xl">Recent orders</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-2xl">Recent orders</h2>
+            <SampleBadge />
+          </div>
           <Link href="/account/orders" className="text-sm font-medium hover:text-brand">
             View all
           </Link>

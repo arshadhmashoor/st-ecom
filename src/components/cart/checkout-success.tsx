@@ -39,7 +39,7 @@ export function CheckoutSuccess() {
         </p>
         <p className="mx-auto flex max-w-md items-center justify-center gap-2 rounded-xl bg-secondary/70 px-4 py-3 text-sm">
           <MailIcon className="size-4 shrink-0 text-brand" />
-          A confirmation is on its way to {order.email}.
+          {order.email ? `A confirmation is on its way to ${order.email}.` : "A confirmation is on its way to your inbox."}
         </p>
       </div>
 

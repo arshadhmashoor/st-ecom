@@ -9,7 +9,8 @@ import { ReturnButton } from "@/components/account/return-button"
 import { Button } from "@/components/ui/button"
 import { demoUser } from "@/lib/mock/customers"
 import { formatDate, formatDateTime } from "@/lib/format"
-import { getCurrentUser, getCustomerOrders, getOrderByNumber, getOrderEmails } from "@/server/queries/orders"
+import { requireUser } from "@/lib/auth/session"
+import { getAccountOrder, getCustomerOrders, getOrderEmails } from "@/server/queries/orders"
 
 export const metadata: Metadata = { title: "Order details", robots: { index: false } }
 
@@ -27,9 +28,10 @@ export default function AccountOrderPage({ params }: PageProps<"/account/orders/
 
 async function AccountOrder({ params }: Pick<PageProps<"/account/orders/[orderNumber]">, "params">) {
   const { orderNumber } = await params
-  const [user, order] = await Promise.all([getCurrentUser(), getOrderByNumber(orderNumber)])
-  // Customers only see their own orders.
-  if (!order || order.customerId !== user.id) notFound()
+  const user = await requireUser(`/account/orders/${orderNumber}`)
+  // Customers only see orders from their own history.
+  const order = await getAccountOrder(user.id, orderNumber)
+  if (!order) notFound()
   const emails = await getOrderEmails(order.orderNumber)
 
   return (
