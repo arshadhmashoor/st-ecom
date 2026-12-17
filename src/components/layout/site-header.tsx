@@ -6,14 +6,18 @@ import { AccountMenu, SignInLink } from "@/components/layout/account-menu"
 import { Logo } from "@/components/layout/logo"
 import { MobileNav } from "@/components/layout/mobile-nav"
 import { WishlistLink } from "@/components/layout/wishlist-link"
+import { WishlistSync } from "@/components/layout/wishlist-sync"
 import { SearchCommand } from "@/components/search/search-command"
 import { siteConfig } from "@/config/site"
-import { getSearchIndex } from "@/server/queries/catalog"
 import { getCurrentUser } from "@/lib/auth/session"
+import { isTaxCharged } from "@/lib/pricing"
+import { getSearchIndex } from "@/server/queries/catalog"
+import { getWishlistIds } from "@/server/queries/customer"
+import { getTaxSettings } from "@/server/queries/settings"
 
 // `dark` applies the royal-black + gold brand tokens from globals.css; page content stays light.
 export async function SiteHeader() {
-  const index = await getSearchIndex()
+  const [index, tax] = await Promise.all([getSearchIndex(), getTaxSettings()])
 
   return (
     <header className="dark sticky top-0 z-40 border-b border-brand/25 bg-background text-foreground">
@@ -30,7 +34,7 @@ export async function SiteHeader() {
           <Suspense fallback={<SignInLink />}>
             <HeaderAccount />
           </Suspense>
-          <CartButton />
+          <CartButton taxEnabled={isTaxCharged(tax)} />
         </div>
       </div>
 
@@ -49,9 +53,25 @@ export async function SiteHeader() {
   )
 }
 
-/** Streams in after the static header: the account menu when signed in, otherwise a sign-in link. */
+/**
+ * Streams in after the static header: the account menu when signed in, otherwise a sign-in link.
+ * It also hands the account's wishlist to the hearts on the page.
+ */
 async function HeaderAccount() {
   const user = await getCurrentUser()
-  if (!user) return <SignInLink />
-  return <AccountMenu user={{ name: user.name, email: user.email, role: user.role }} />
+  if (!user) {
+    return (
+      <>
+        <WishlistSync ids={[]} signedIn={false} />
+        <SignInLink />
+      </>
+    )
+  }
+  const wishlist = await getWishlistIds(user.id)
+  return (
+    <>
+      <WishlistSync ids={wishlist} signedIn />
+      <AccountMenu user={{ name: user.name, email: user.email, role: user.role }} />
+    </>
+  )
 }

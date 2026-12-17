@@ -5,12 +5,13 @@ import Link from "next/link"
 
 import { ProductCard } from "@/components/store/product-card"
 import { Button } from "@/components/ui/button"
-import { useWishlist } from "@/lib/client/wishlist"
+import { useWishlistState } from "@/lib/client/wishlist"
 import type { ProductSummary } from "@/lib/types"
 
+/** The account's saved products, from the server; items un-hearted on this page drop out right away. */
 export function WishlistView({ products }: { products: ProductSummary[] }) {
-  const ids = useWishlist()
-  const saved = ids.map((id) => products.find((p) => p.id === id)).filter((p): p is ProductSummary => !!p)
+  const { status, ids } = useWishlistState()
+  const saved = status === "user" ? products.filter((p) => ids.includes(p.id)) : products
 
   if (saved.length === 0) {
     return (

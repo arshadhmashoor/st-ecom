@@ -5,18 +5,12 @@ import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
 import { OrderDetail, OrderStatusBadge } from "@/components/orders/order-parts"
-import { ReturnButton } from "@/components/account/return-button"
 import { Button } from "@/components/ui/button"
-import { demoUser } from "@/lib/mock/customers"
 import { formatDate, formatDateTime } from "@/lib/format"
 import { requireUser } from "@/lib/auth/session"
-import { getAccountOrder, getCustomerOrders, getOrderEmails } from "@/server/queries/orders"
+import { getAccountOrder, getOrderEmails } from "@/server/queries/orders"
 
 export const metadata: Metadata = { title: "Order details", robots: { index: false } }
-
-export async function generateStaticParams() {
-  return (await getCustomerOrders(demoUser.id)).map((o) => ({ orderNumber: o.orderNumber }))
-}
 
 export default function AccountOrderPage({ params }: PageProps<"/account/orders/[orderNumber]">) {
   return (
@@ -32,7 +26,7 @@ async function AccountOrder({ params }: Pick<PageProps<"/account/orders/[orderNu
   // Customers only see orders from their own history.
   const order = await getAccountOrder(user.id, orderNumber)
   if (!order) notFound()
-  const emails = await getOrderEmails(order.orderNumber)
+  const emails = await getOrderEmails(order.id)
 
   return (
     <div className="space-y-8">
@@ -49,13 +43,12 @@ async function AccountOrder({ params }: Pick<PageProps<"/account/orders/[orderNu
           </div>
           <p className="text-sm text-muted-foreground">Placed {formatDate(order.createdAt)}</p>
         </div>
-        {order.status === "delivered" ? (
-          <ReturnButton orderNumber={order.orderNumber} />
-        ) : (
-          <Button variant="outline" disabled>
-            <RotateCcwIcon data-icon="inline-start" /> Returns open after delivery
-          </Button>
-        )}
+        {/* Returns are handled by the store team for now (self-service returns are planned after v1). */}
+        <Button asChild variant="outline">
+          <Link href="/legal/terms#shipping">
+            <RotateCcwIcon data-icon="inline-start" /> Returns &amp; refunds
+          </Link>
+        </Button>
       </header>
 
       <OrderDetail order={order} />

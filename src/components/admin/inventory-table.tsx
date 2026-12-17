@@ -14,6 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatPrice } from "@/lib/money"
 import { LOW_STOCK_THRESHOLD } from "@/lib/product"
+import { Spinner } from "@/components/ui/spinner"
+import { setVariantStock } from "@/server/actions/admin-orders"
 import type { InventoryRow } from "@/server/queries/admin"
 
 export type InventoryFilter = "all" | "low" | "out"
@@ -21,6 +23,7 @@ const PAGE = 15
 
 function Adjuster({ row, stock, onSave }: { row: InventoryRow; stock: number; onSave: (n: number) => void }) {
   const [draft, setDraft] = useState(String(stock))
+  const [saving, setSaving] = useState(false)
   const value = Number(draft)
   const valid = /^\d+$/.test(draft) && value <= 9999
   const changed = valid && value !== stock
@@ -28,13 +31,20 @@ function Adjuster({ row, stock, onSave }: { row: InventoryRow; stock: number; on
   return (
     <form
       className="flex items-center justify-end gap-1.5"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
-        if (!changed) return
+        if (!changed || saving) return
+        setSaving(true)
+        const result = await setVariantStock({ variantId: row.variantId, stock: value }).catch(() => null)
+        setSaving(false)
+        if (!result?.ok) {
+          toast.error(`Couldn't update ${row.sku}`, { description: result?.error ?? "Check your connection and try again." })
+          return
+        }
         onSave(value)
         const delta = value - stock
         toast.success(`${row.sku}: ${stock} → ${value}`, {
-          description: `Logged as a manual adjustment (${delta > 0 ? "+" : ""}${delta}). Demo only.`,
+          description: `Logged as a manual adjustment (${delta > 0 ? "+" : ""}${delta}).`,
         })
       }}
     >
@@ -53,8 +63,8 @@ function Adjuster({ row, stock, onSave }: { row: InventoryRow; stock: number; on
           <PlusIcon />
         </Button>
       </div>
-      <Button type="submit" size="sm" variant={changed ? "default" : "ghost"} disabled={!changed} className="w-14">
-        Save
+      <Button type="submit" size="sm" variant={changed ? "default" : "ghost"} disabled={!changed || saving} className="w-14">
+        {saving ? <Spinner /> : "Save"}
       </Button>
     </form>
   )

@@ -3,13 +3,9 @@ import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
 import { ProductForm } from "@/components/admin/product-form"
-import { getAdminProduct, getAdminProductIds } from "@/server/queries/admin"
+import { getAdminProduct } from "@/server/queries/admin"
 
 export const metadata: Metadata = { title: "Edit product" }
-
-export async function generateStaticParams() {
-  return (await getAdminProductIds()).map((id) => ({ id }))
-}
 
 export default function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
   return (
@@ -23,5 +19,6 @@ async function EditProduct({ params }: Pick<PageProps<"/admin/products/[id]">, "
   const { id } = await params
   const product = await getAdminProduct(id)
   if (!product) notFound()
-  return <ProductForm product={product} />
+  // Keyed by the save time so the form starts fresh from the stored product after each save.
+  return <ProductForm key={product.updatedAt} product={product} />
 }

@@ -11,7 +11,8 @@ import { useCart, useCartSheet } from "@/lib/client/cart"
 import { formatPrice } from "@/lib/money"
 
 /** Header cart icon with a count badge; opens the cart drawer. */
-export function CartButton() {
+/** `taxEnabled`: whether checkout adds tax, so the drawer can say so. */
+export function CartButton({ taxEnabled = false }: { taxEnabled?: boolean }) {
   const { lines, count, subtotalCents } = useCart()
   const { open, setOpen } = useCartSheet()
   const close = () => setOpen(false)
@@ -69,13 +70,15 @@ export function CartButton() {
                 <span className="text-muted-foreground">Subtotal</span>
                 <span className="text-base font-semibold">{formatPrice(subtotalCents)}</span>
               </div>
-              <p className="text-xs text-muted-foreground">Shipping and tax are calculated at checkout.</p>
+              <p className="text-xs text-muted-foreground">
+                {taxEnabled ? "Shipping and tax are calculated at checkout." : "Shipping is calculated at checkout."}
+              </p>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Button variant="outline" size="lg" className="h-11" asChild onClick={close}>
                   <Link href="/cart">View cart</Link>
                 </Button>
                 <Button size="lg" className="h-11" asChild onClick={close}>
-                  <Link href="/cart#checkout">Checkout</Link>
+                  <Link href="/checkout">Checkout</Link>
                 </Button>
               </div>
             </SheetFooter>

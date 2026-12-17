@@ -12,23 +12,27 @@ import {
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { GripVerticalIcon, ImagePlusIcon, XIcon } from "lucide-react"
+import { ImageKitAbortError, upload } from "@imagekit/next"
 import Image from "next/image"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { toast } from "sonner"
 
 import { Progress } from "@/components/ui/progress"
 import { cn } from "@/lib/utils"
+import { getUploadSignature } from "@/server/actions/admin-products"
 
-export type MediaItem = { id: string; url: string; alt: string; progress?: number }
+/** A gallery image. `progress` is set only while it uploads; `fileId` is its ImageKit file. */
+export type MediaItem = { id: string; url: string; alt: string; fileId?: string; progress?: number }
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+const MAX_IMAGES = 12
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/avif"]
 
 function SortableTile({ item, index, onRemove }: { item: MediaItem; index: number; onRemove: () => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   })
-  const uploading = item.progress !== undefined && item.progress < 100
+  const uploading = item.progress !== undefined
 
   return (
     <li
@@ -57,42 +61,52 @@ function SortableTile({ item, index, onRemove }: { item: MediaItem; index: numbe
           <Progress value={item.progress} className="h-1.5" aria-label={`Uploading ${item.alt}`} />
         </div>
       ) : (
-        <>
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            {...listeners}
-            aria-label={`Reorder image ${index + 1}`}
-            className="absolute top-2 left-2 grid size-7 cursor-grab place-items-center rounded-md bg-card/90 text-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing max-md:opacity-100"
-          >
-            <GripVerticalIcon className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`Remove image ${index + 1}`}
-            className="absolute top-2 right-2 grid size-7 place-items-center rounded-md bg-card/90 text-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 max-md:opacity-100"
-          >
-            <XIcon className="size-4" />
-          </button>
-        </>
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder image ${index + 1}`}
+          className="absolute top-2 left-2 grid size-7 cursor-grab place-items-center rounded-md bg-card/90 text-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing max-md:opacity-100"
+        >
+          <GripVerticalIcon className="size-4" />
+        </button>
       )}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={uploading ? `Cancel upload of image ${index + 1}` : `Remove image ${index + 1}`}
+        className="absolute top-2 right-2 grid size-7 place-items-center rounded-md bg-card/90 text-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 max-md:opacity-100"
+      >
+        <XIcon className="size-4" />
+      </button>
     </li>
   )
 }
 
 /**
- * Product images: drag to reorder (the first is the cover), remove, and upload.
- * Uploads are simulated with a progress bar; the real build sends files straight to ImageKit.
+ * Product images: drag to reorder (the first is the cover), remove, and upload. Each file goes
+ * straight from the browser to ImageKit with its own short-lived signature from the server, so
+ * the image bytes never pass through the app. The gallery is saved with the product.
  */
-export function MediaManager({ items, onChange, productName }: { items: MediaItem[]; onChange: (items: MediaItem[]) => void; productName: string }) {
+export function MediaManager({
+  items,
+  onChange,
+  productName,
+}: {
+  items: MediaItem[]
+  onChange: Dispatch<SetStateAction<MediaItem[]>>
+  productName: string
+}) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragOver, setDragOver] = useState(false)
-  const latest = useRef(items)
+  const uploads = useRef(new Map<string, AbortController>())
+
+  // Leaving the page cancels uploads still in flight.
   useEffect(() => {
-    latest.current = items
-  }, [items])
+    const inFlight = uploads.current
+    return () => inFlight.forEach((c) => c.abort())
+  }, [])
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -106,10 +120,57 @@ export function MediaManager({ items, onChange, productName }: { items: MediaIte
     onChange(arrayMove(items, from, to))
   }
 
+  const patch = (id: string, change: Partial<MediaItem>) =>
+    onChange((list) => list.map((m) => (m.id === id ? { ...m, ...change } : m)))
+
+  async function uploadOne(item: MediaItem, file: File) {
+    const controller = new AbortController()
+    uploads.current.set(item.id, controller)
+    try {
+      const auth = await getUploadSignature()
+      if (!auth.ok) throw new Error(auth.error)
+      const res = await upload({
+        file,
+        fileName: file.name,
+        ...auth.data,
+        folder: "/products",
+        useUniqueFileName: true,
+        checks: '"file.size" < "10mb"',
+        abortSignal: controller.signal,
+        onProgress: (e) => {
+          if (e.lengthComputable) patch(item.id, { progress: Math.min(99, Math.round((e.loaded / e.total) * 100)) })
+        },
+      })
+      if (!res.url || !res.fileId) throw new Error("ImageKit didn't return the uploaded file")
+      patch(item.id, { url: res.url, fileId: res.fileId, progress: undefined })
+      URL.revokeObjectURL(item.url)
+      return true
+    } catch (error) {
+      if (error instanceof ImageKitAbortError) return false
+      onChange((list) => list.filter((m) => m.id !== item.id))
+      URL.revokeObjectURL(item.url)
+      toast.error(`${file.name} didn't upload`, {
+        description: error instanceof Error ? error.message : "Check your connection and try again.",
+      })
+      return false
+    } finally {
+      uploads.current.delete(item.id)
+    }
+  }
+
   function addFiles(files: FileList | null) {
     if (!files?.length) return
-    const accepted: MediaItem[] = []
+    const room = MAX_IMAGES - items.length
+    if (room <= 0) {
+      toast.error(`A product can have up to ${MAX_IMAGES} images`)
+      return
+    }
+    const accepted: { item: MediaItem; file: File }[] = []
     for (const file of Array.from(files)) {
+      if (accepted.length === room) {
+        toast.error(`Only the first ${room} fit: a product can have up to ${MAX_IMAGES} images`)
+        break
+      }
       if (!ACCEPTED.includes(file.type)) {
         toast.error(`${file.name} isn't a JPEG, PNG, WebP or AVIF image`)
         continue
@@ -119,33 +180,28 @@ export function MediaManager({ items, onChange, productName }: { items: MediaIte
         continue
       }
       accepted.push({
-        id: `upload-${file.name}-${file.lastModified}-${file.size}`,
-        url: URL.createObjectURL(file),
-        alt: productName || file.name,
-        progress: 0,
+        file,
+        item: {
+          id: `upload-${crypto.randomUUID()}`,
+          url: URL.createObjectURL(file),
+          alt: productName.trim() || file.name.replace(/\.[a-z0-9]+$/i, ""),
+          progress: 0,
+        },
       })
     }
     if (!accepted.length) return
-    onChange([...latest.current, ...accepted])
-    const ids = new Set(accepted.map((a) => a.id))
-    const timer = setInterval(() => {
-      const next = latest.current.map((m) =>
-        ids.has(m.id) && m.progress !== undefined ? { ...m, progress: Math.min(100, m.progress + 12) } : m
-      )
-      onChange(next)
-      if (next.filter((m) => ids.has(m.id)).every((m) => (m.progress ?? 100) >= 100)) {
-        clearInterval(timer)
-        toast.success(accepted.length === 1 ? "Image uploaded" : `${accepted.length} images uploaded`, {
-          description: "Demo only: kept in this browser tab.",
-        })
-      }
-    }, 120)
+    onChange((list) => [...list, ...accepted.map((a) => a.item)])
+    void Promise.all(accepted.map((a) => uploadOne(a.item, a.file))).then((results) => {
+      const n = results.filter(Boolean).length
+      if (n) toast.success(n === 1 ? "Image uploaded" : `${n} images uploaded`, { description: "Save the product to keep them." })
+    })
   }
 
   function remove(id: string) {
     const item = items.find((i) => i.id === id)
+    uploads.current.get(id)?.abort()
     if (item?.url.startsWith("blob:")) URL.revokeObjectURL(item.url)
-    onChange(items.filter((i) => i.id !== id))
+    onChange((list) => list.filter((i) => i.id !== id))
   }
 
   return (
@@ -197,7 +253,7 @@ export function MediaManager({ items, onChange, productName }: { items: MediaIte
         }}
       />
       <p className="text-xs text-muted-foreground">
-        Drag to reorder; the first image is the cover. JPEG, PNG, WebP or AVIF up to 10 MB.
+        Drag to reorder; the first image is the cover. Up to {MAX_IMAGES} JPEG, PNG, WebP or AVIF images, 10 MB each.
       </p>
     </div>
   )

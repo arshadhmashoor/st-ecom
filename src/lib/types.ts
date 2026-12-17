@@ -1,12 +1,14 @@
 /**
- * Domain types shared by the UI. They mirror the planned database schema (PLAN.md §2), so the
- * hard-coded demo data in src/lib/mock can be swapped for Neon queries without touching components.
+ * Domain types shared by the UI. The queries in src/server/queries map database rows (src/db/schema.ts)
+ * to these shapes, so components never depend on the table layout.
  */
 import type { DepartmentSlug } from "@/config/categories"
 
 export type ProductStatus = "draft" | "active" | "archived"
 
 export type ProductMedia = {
+  /** Database id; absent for media added in the editor but not saved yet. */
+  id?: string
   url: string
   alt: string
 }
@@ -51,6 +53,7 @@ export type Product = {
   media: ProductMedia[]
   variants: ProductVariant[]
   createdAt: string
+  updatedAt?: string
 }
 
 /** The slice of a product that cards, search results and the cart need. */
@@ -144,7 +147,8 @@ export type Order = {
   totalCents: number
   refundedCents: number
   shippingMethod: "standard" | "express"
-  shippingAddress: Address
+  /** Collected at checkout; absent only if checkout ended before an address was given. */
+  shippingAddress?: Address
   carrier?: string
   trackingNumber?: string
   trackingUrl?: string

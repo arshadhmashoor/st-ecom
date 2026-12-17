@@ -2,18 +2,20 @@
 
 import { CircleCheckIcon, CircleXIcon, FileTextIcon, RotateCwIcon, SearchIcon } from "lucide-react"
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useMemo, useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { Spinner } from "@/components/ui/spinner"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatDateTime } from "@/lib/format"
 import type { EmailLogEntry, EmailTemplate } from "@/lib/types"
+import { retryEmail } from "@/server/actions/admin-emails"
 
 const PAGE = 15
 const templateLabel: Record<EmailTemplate, string> = {
@@ -51,6 +53,31 @@ function EmailPreview({ email }: { email: EmailLogEntry }) {
         </p>
       </div>
     </div>
+  )
+}
+
+function RetryButton({ email }: { email: EmailLogEntry }) {
+  const [pending, start] = useTransition()
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          try {
+            const res = await retryEmail({ id: email.id })
+            if (res.ok) toast.success(`Queued again for ${email.to}`, { description: "It's at the top of the outbox." })
+            else toast.error("Couldn't retry the email", { description: res.error })
+          } catch {
+            toast.error("Couldn't reach the server", { description: "Check your connection and try again." })
+          }
+        })
+      }
+    >
+      {pending ? <Spinner data-icon="inline-start" /> : <RotateCwIcon data-icon="inline-start" />}
+      Retry
+    </Button>
   )
 }
 
@@ -159,16 +186,7 @@ export function EmailOutbox({ emails }: { emails: EmailLogEntry[] }) {
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
-                      {e.status === "failed" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => toast.success(`Queued again for ${e.to}`, { description: "Demo only: nothing was sent." })}
-                        >
-                          <RotateCwIcon data-icon="inline-start" />
-                          Retry
-                        </Button>
-                      )}
+                      {e.status === "failed" && <RetryButton email={e} />}
                       <Button variant="outline" size="sm" onClick={() => setOpen(e)}>
                         Preview
                       </Button>

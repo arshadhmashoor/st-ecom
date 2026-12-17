@@ -28,16 +28,16 @@ import { Textarea } from "@/components/ui/textarea"
 import { formatPrice } from "@/lib/money"
 import { allowedTransitions, canRefund, orderStatusLabel } from "@/lib/orders"
 import type { OrderStatus } from "@/lib/types"
+import { refundOrder, updateOrderStatus } from "@/server/actions/admin-orders"
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const carriers = ["UPS", "USPS", "FedEx"]
 const statusEmail: Partial<Record<OrderStatus, string>> = {
   shipped: "a shipping email with tracking",
   delivered: "a delivery email",
-  cancelled: "a cancellation email",
 }
 
 type OrderInfo = {
+  id: string
   orderNumber: string
   status: OrderStatus
   totalCents: number
@@ -72,12 +72,21 @@ export function OrderManager({ order }: { order: OrderInfo }) {
       return
     }
     setSaving(true)
-    await wait(700)
+    const result = await updateOrderStatus(
+      target === "shipped"
+        ? { orderId: order.id, status: target, carrier, trackingNumber: tracking, note: note || undefined }
+        : { orderId: order.id, status: target, note: note || undefined }
+    ).catch(() => null)
     setSaving(false)
+    if (!result?.ok) {
+      toast.error(`Couldn't update ${order.orderNumber}`, { description: result?.error ?? "Check your connection and try again." })
+      return
+    }
     setStatus(target)
+    if (target === "cancelled") setRefunded(order.totalCents)
     const email = statusEmail[target]
     toast.success(`${order.orderNumber} is now ${orderStatusLabel[target].toLowerCase()}`, {
-      description: `${email ? `We'd send ${order.email} ${email}. ` : ""}Demo only: nothing was saved.`,
+      description: email ? `We emailed ${order.email} ${email}.` : target === "cancelled" ? "Items are back in stock." : undefined,
     })
     setTarget("")
     setNote("")
@@ -174,9 +183,10 @@ export function OrderManager({ order }: { order: OrderInfo }) {
             <dd className="tabular-nums">{formatPrice(order.totalCents - refunded)}</dd>
           </div>
         </dl>
-        <p className="mt-3 text-xs text-muted-foreground">Visa ending 4242 · Stripe test mode</p>
+        <p className="mt-3 text-xs text-muted-foreground">Test payment · no card was charged</p>
         {canRefund(status) && refundable > 0 && (
           <RefundDialog
+            orderId={order.id}
             orderNumber={order.orderNumber}
             refundableCents={refundable}
             onRefunded={(cents) => {
@@ -191,10 +201,12 @@ export function OrderManager({ order }: { order: OrderInfo }) {
 }
 
 function RefundDialog({
+  orderId,
   orderNumber,
   refundableCents,
   onRefunded,
 }: {
+  orderId: string
   orderNumber: string
   refundableCents: number
   onRefunded: (cents: number) => void
@@ -215,12 +227,16 @@ function RefundDialog({
       return
     }
     setBusy(true)
-    await wait(900)
+    const result = await refundOrder({ orderId, amountCents: cents, reason, restock: kind === "full" && restock }).catch(() => null)
     setBusy(false)
+    if (!result?.ok) {
+      setError(result?.error ?? "Couldn't record the refund. Try again.")
+      return
+    }
     setOpen(false)
     onRefunded(cents)
     toast.success(`Refunded ${formatPrice(cents)} on ${orderNumber}`, {
-      description: `${restock ? "Items restocked. " : ""}Demo only: no Stripe call was made.`,
+      description: kind === "full" && restock ? "Items are back in stock and the customer was emailed." : "The customer was emailed.",
     })
   }
 
@@ -246,7 +262,8 @@ function RefundDialog({
         <DialogHeader>
           <DialogTitle>Refund {orderNumber}</DialogTitle>
           <DialogDescription>
-            The money goes back to the customer&apos;s card through Stripe. Up to {formatPrice(refundableCents)} can be refunded.
+            The refund is recorded on the order and the customer is emailed. Payments run in test mode, so no real money
+            moves. Up to {formatPrice(refundableCents)} can be refunded.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
@@ -294,13 +311,24 @@ function RefundDialog({
               </SelectContent>
             </Select>
           </Field>
-          <Label className="flex items-start gap-3 font-normal">
-            <Checkbox checked={restock} onCheckedChange={(v) => setRestock(v === true)} className="mt-0.5" />
-            <span>
-              Put the items back in stock
-              <span className="block text-xs text-muted-foreground">Leave unticked if they won&apos;t be resold.</span>
-            </span>
-          </Label>
+          {kind === "full" ? (
+            <Label className="flex items-start gap-3 font-normal">
+              <Checkbox checked={restock} onCheckedChange={(v) => setRestock(v === true)} className="mt-0.5" />
+              <span>
+                Put the items back in stock
+                <span className="block text-xs text-muted-foreground">Leave unticked if they won&apos;t be resold.</span>
+              </span>
+            </Label>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Partial refunds don&apos;t change stock. If an item came back, count it in on the Inventory page.
+            </p>
+          )}
+          {error && kind === "full" && (
+            <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
         </div>
         <DialogFooter>
           <DialogClose asChild>

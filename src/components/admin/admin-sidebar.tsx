@@ -7,6 +7,7 @@ import {
   MailIcon,
   PackageIcon,
   ReceiptIcon,
+  SettingsIcon,
   StarIcon,
   StoreIcon,
   UsersIcon,
@@ -60,6 +61,7 @@ function groups(counts: { pendingOrders: number; hiddenReviews: number }): { lab
         { href: "/admin/emails", label: "Email outbox", icon: MailIcon },
       ],
     },
+    { label: "Store", items: [{ href: "/admin/settings", label: "Settings", icon: SettingsIcon }] },
   ]
 }
 

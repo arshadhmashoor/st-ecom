@@ -15,7 +15,7 @@ export default function TermsPage() {
           title: "Orders and pricing",
           body: (
             <>
-              <p>Prices are shown in US dollars. We confirm the final price, including tax and shipping, before you pay.</p>
+              <p>Prices are shown in US dollars. We confirm the final price, including shipping and any tax, before you pay.</p>
               <p>
                 An order is accepted when payment succeeds. If an item sells out while you check out, we&apos;ll refund it
                 in full and let you know by email.

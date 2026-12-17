@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server"
 export function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams
   const next = params.get("next")
-  const safe = next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/account"
+  const safe = next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/"
   if (params.has("error")) {
     return NextResponse.redirect(new URL(`/sign-in?error=callback&next=${encodeURIComponent(safe)}`, request.url))
   }

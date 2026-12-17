@@ -7,7 +7,7 @@ import { OrderDetail, OrderStatusBadge } from "@/components/orders/order-parts"
 import { Breadcrumbs } from "@/components/store/page-header"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
-import { getOrderByNumber } from "@/server/queries/orders"
+import { getGuestOrder } from "@/server/queries/orders"
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false } }
 
@@ -24,10 +24,9 @@ export default function GuestOrderPage({ params, searchParams }: PageProps<"/ord
 
 async function GuestOrder({ params, searchParams }: Pick<PageProps<"/orders/[orderNumber]">, "params" | "searchParams">) {
   const [{ orderNumber }, { token }] = await Promise.all([params, searchParams])
-  const order = await getOrderByNumber(orderNumber)
-
   // Guests reach this page from the signed link in their email; without a matching token, show nothing.
-  if (!order || token !== order.accessToken) {
+  const order = await getGuestOrder(orderNumber, typeof token === "string" ? token : "")
+  if (!order) {
     return (
       <div className="mx-auto mt-14 max-w-md space-y-4 text-center">
         <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-secondary">

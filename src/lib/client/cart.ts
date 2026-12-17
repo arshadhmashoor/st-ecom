@@ -1,8 +1,11 @@
 "use client"
 
 import { siteConfig } from "@/config/site"
+import { MAX_PER_LINE, type CartIssue } from "@/lib/checkout"
 
 import { createPersistentStore } from "./persistent-store"
+
+export { MAX_PER_LINE }
 
 export type CartLine = {
   variantId: string
@@ -20,8 +23,6 @@ export type CartLine = {
 
 const cart = createPersistentStore<CartLine[]>("crm-cart-v1", [])
 const sheet = createPersistentStore<boolean>("crm-cart-open", false, { persist: false })
-
-export const MAX_PER_LINE = 10
 
 export function addToCart(line: Omit<CartLine, "quantity">, quantity = 1) {
   cart.set((lines) => {
@@ -74,9 +75,19 @@ export function openCartSheet() {
   sheet.set(true)
 }
 
-/** Shipping for a cart subtotal: free over the threshold for standard, express always charged. */
-export function shippingFor(subtotalCents: number, method: "standard" | "express") {
-  const option = siteConfig.shipping.options.find((o) => o.id === method)!
-  if (method === "standard" && subtotalCents >= siteConfig.shipping.freeThresholdCents) return 0
-  return option.amountCents
+/** Brings the cart in line with what checkout found: sold-out lines go, quantities and prices update. */
+export function applyCartIssues(issues: CartIssue[]) {
+  const byVariant = new Map(issues.map((i) => [i.variantId, i]))
+  cart.set((lines) =>
+    lines.flatMap((l) => {
+      const issue = byVariant.get(l.variantId)
+      if (!issue) return [l]
+      if (issue.kind === "unavailable" || (issue.kind === "stock" && !issue.available)) return []
+      if (issue.kind === "stock") {
+        const available = issue.available!
+        return [{ ...l, quantity: Math.min(l.quantity, available), maxQuantity: available }]
+      }
+      return [{ ...l, unitPriceCents: issue.unitPriceCents ?? l.unitPriceCents }]
+    })
+  )
 }

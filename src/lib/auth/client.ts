@@ -57,8 +57,11 @@ export function authErrorMessage(error: AuthErrorLike, fallback = "Something wen
   return (error.code && messages[error.code]) || error.message || fallback
 }
 
-/** Where to go after signing in: the `next` query parameter when it is a path on this site. */
-export function nextPath(fallback = "/account") {
+/**
+ * Where to go after signing in: the `next` query parameter when it is a path on this site (set when
+ * a signed-out visitor opens a protected page such as /account or /admin), otherwise the home page.
+ */
+export function nextPath(fallback = "/") {
   const next = new URLSearchParams(window.location.search).get("next")
   return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : fallback
 }

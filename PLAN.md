@@ -41,7 +41,7 @@ This started as a greenfield build. A planning interview settled the scope below
 - Spec sheets (e.g. wattage, connector, battery mAh, Bluetooth version) and a "Compatible with" device list on each product.
 - Cart for guests and users, merged at sign-in.
 - Wishlist for signed-in users.
-- Stripe Checkout (hosted), with guest checkout, Stripe Tax (sandbox) and fixed shipping rates.
+- Stripe Checkout (hosted), with guest checkout and fixed shipping rates. No tax by default: customers pay product prices plus shipping; an admin can switch tax on with a percentage (owner's decision, 2026-12-17).
 - Orders with a status timeline and a carrier tracking number.
 - Verified-purchase reviews.
 - Admin:
@@ -97,7 +97,7 @@ This started as a greenfield build. A planning interview settled the scope below
 | Neon Postgres (Drizzle) | All app data; full-text search (tsvector with pg_trgm) |
 | Neon Auth (`@neon/auth`, Managed Better Auth 1.7) | Users and sessions (`neon_auth` schema); email/password and Google |
 | ImageKit (`@imagekit/next`) | Media storage, CDN, image transforms and resizing, video delivery and thumbnails. Vercel's image optimizer is not used (Hobby allows only 5k a month). |
-| Stripe (sandbox) | Hosted checkout, tax calculation, payments, refunds |
+| Stripe (sandbox) | Hosted checkout, payments, refunds |
 | Resend + React Email | Order emails, sandbox delivery to the owner only |
 | Sentry, Vercel Analytics, Speed Insights | Errors and alerts, traffic, Core Web Vitals |
 | GitHub Actions | CI: lint, typecheck, unit tests, build; E2E tests |
@@ -183,13 +183,23 @@ This started as a greenfield build. A planning interview settled the scope below
   - Section rhythm: a wide hero image, a row of circular department thumbnails, two feature banners, a 4-up product row, a wide split image, a 3-up row, then a photo strip.
   - The brand surfaces (header, footer) stay royal black and gold.
   - **Built (2026-12-17):** the landing page, from top to bottom: lifestyle hero with stats, perks strip, department circles, two feature banners, best sellers, a "why us" story, shop-by-moment cards, new arrivals, a desk-setup banner, a community gallery and a newsletter band. Sections live in `src/components/home/`; the fake data is in `src/lib/mock/catalog.ts`.
-  - Landing images are free-license photos from Unsplash, resized to at most 1024px and stored as WebP in `public/images/home/` (photographer credits in `public/images/home/CREDITS.md`). Vercel's image optimizer is off (`images.unoptimized`); catalog images move to ImageKit in Milestone 2.
+  - Landing images are free-license photos from Unsplash, resized to at most 1024px and stored as WebP in `public/images/home/` (photographer credits in `public/images/home/CREDITS.md`). Vercel's image optimizer is never used: a custom `next/image` loader (`src/lib/image-loader.ts`) asks ImageKit's CDN to resize uploaded photos (`tr=w-…,q-…`) and serves the bundled sample photos as they are.
 - **Full UI on sample data (built 2026-12-17):** every page in §3 now exists and runs on hard-coded sample data, so the whole product can be reviewed before the backend is wired.
   - Shop, category, search (typo correction and run-together words such as "powerbank"), product pages with variants and reviews, cart drawer and cart page, a simulated Stripe checkout and success page, guest order lookup, legal pages.
   - Sign-in, sign-up, forgot and reset password (forms only); account overview, orders, order detail, wishlist and settings.
   - Admin: dashboard (KPIs vs the previous period, revenue chart with a table view, top products, revenue by department, low stock, latest orders), products table and editor (variants, specs, drag-to-reorder media, simulated uploads), categories, inventory with inline stock edits, orders with status changes and refunds, reviews moderation, customers and the email outbox.
   - Sample data lives in `src/lib/mock/` (seeded, so it is the same on every render). Pages read it only through `src/server/queries/*`, which keep their signatures when Milestone 2 swaps them for Drizzle queries. Cart, wishlist and the last order are kept in the browser (localStorage) for now; every admin action shows a "demo only" toast.
   - Product photos are Unsplash images stored in `public/images/products/` (credits in its `CREDITS.md`).
+- **Backend on real data (built 2026-12-17):** everything above now reads and writes Neon through Drizzle. `src/lib/mock/` only feeds the seed (`npm run db:seed`) and the landing-page imagery.
+  - Catalog: one cached snapshot of active products (`"use cache"`, tag `catalog`) drives listings, filters, facets and the typo-tolerant search in memory. This replaces the planned Postgres full-text search: at this catalog size it is faster and costs no database time per keystroke. Every write that changes products, stock or ratings calls `updateTag("catalog")`.
+  - Checkout (`src/server/actions/checkout.ts`): `/checkout` collects contact, US address and delivery. The server re-prices the cart from the database, refuses stale prices and sold-out lines (the browser cart repairs itself), takes stock with conditional updates in one transaction, and writes the order, line snapshots, `sale` stock adjustments, timeline and confirmation email. Until Stripe keys are added, the order is paid by a simulated test payment and no card details are collected. Guest checkout stays open (owner's decision, 2026-12-17); signed-in shoppers get the order in their account.
+  - Accounts: orders, wishlist (`wishlist_items`), default address and email preferences (`customer_profiles`) are stored per account; the success page and guest order links use the order's secret token.
+  - Reviews: verified purchases only (a paid order containing the product), one per account, published at once with the rating average updated in the same transaction; admins can hide and restore them.
+  - Admin: product create/edit/duplicate/archive/delete with variants, specs and real ImageKit uploads (signed per file, deleted from ImageKit when no product uses them); inventory edits logged as adjustments; order status changes, partial and full refunds with optional restock; the email outbox with retry.
+  - Categories stay defined in `src/config/categories.ts` (mirrored into the database by the seed), so menus and URLs are stable; the admin page shows them with live product counts instead of editing them.
+  - Settings (`/admin/settings`): the tax switch and rate, cached for pages under the `settings` tag and read fresh by checkout.
+  - Emails are recorded in `email_log` as "logged" until Resend is connected.
+  - Verified with an end-to-end run through headless Edge (54 checks: guest and signed-in checkout, stale price and sold-out handling, reviews, product editing with uploads, inventory, order fulfilment and refunds, outbox), which removes everything it creates.
 - **Responsive:** mobile-first and fully responsive. The admin area is desktop-first but usable on a tablet.
 - **States:** every data view gets a skeleton `loading.tsx`, an `error.tsx` boundary, and a designed empty state (empty cart, no results, no orders, empty chat with suggestion chips).
 - **shadcn components:** Sheet (cart drawer, mobile nav, chat), Dialog, Table (admin, built on TanStack Table), Form (react-hook-form + zod), Sonner toasts, Charts (admin analytics).
@@ -206,7 +216,7 @@ Create free accounts and keys. I'll provide a checklist and `.env.example`.
 | Service | What to do |
 |---|---|
 | **Neon** | Create a project (AWS region). Enable Auth. Copy `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`. Create a `dev` branch. |
-| **Stripe** | Use a sandbox. Copy the secret key. Enable Tax in the sandbox (origin address plus one test registration, e.g. NJ). Install the Stripe CLI for local webhooks. |
+| **Stripe** | Use a sandbox. Copy the secret key. Install the Stripe CLI for local webhooks. |
 | **ImageKit** | Copy the public key, private key and URL endpoint. |
 | **Resend** | Copy an API key. Sandbox sender only. |
 | **Google Cloud** | Create an OAuth client (free). Neon's shared Google client is for development only. |
@@ -263,7 +273,6 @@ Create free accounts and keys. I'll provide a checklist and `.env.example`.
     - re-price from the DB, reserve stock in a transaction, create the pending order;
     - create the Stripe Checkout Session with:
       - `price_data` line items, US shipping address collection and inline shipping options;
-      - `automatic_tax`;
       - `customer_email` and the order id in metadata.
 12. Stripe webhook `/api/webhooks/stripe`:
     - verify the raw-body signature;
@@ -365,7 +374,7 @@ src/
 - **Catalog content:** seed data uses realistic but fictional brand and product names, so the demo never misstates a real product's specs or price. Real brands can be added from the admin.
 - **Order numbers:** prefix `CR-`, from the logo's monogram.
 - **Shipping:** Standard $5.99, free over $100; Express $14.99. US only. Defined in `config/site.ts`, so there is no shipping admin UI.
-- **Stripe Tax:** works in sandbox at $0 once a test registration exists. If it gets in the way, fall back to a fixed tax rate in Stripe.
+- **Tax:** off by default (owner's decision, 2026-12-17): customers pay product prices plus shipping. Admin → Settings has a switch and a rate (0–30%, two decimals) kept in the single-row `store_settings` table; when on, tax is charged on items plus shipping. Checkout reads the setting fresh and refuses an order whose total changed since the page loaded. Orders keep the tax they were charged; the seeded sample orders still carry the 7% they were generated with.
 - **Neon Auth:** email verification is off for the demo. Password reset uses Neon Auth's built-in flow.
 - **Wishlist:** signed-in users only, with no guest localStorage wishlist.
 - **Analytics data:** the dashboard uses seeded demo orders, clearly marked as demo data.

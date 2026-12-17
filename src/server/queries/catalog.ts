@@ -1,21 +1,103 @@
 import "server-only"
 
+import { and, desc, eq, type SQL } from "drizzle-orm"
+import { cacheLife, cacheTag } from "next/cache"
+
 import { categoryTree } from "@/config/categories"
-import { categoryName, findCategory } from "@/lib/categories"
-import { products } from "@/lib/mock/products"
-import { MOCK_NOW } from "@/lib/mock/random"
-import { reviews } from "@/lib/mock/reviews"
-import { minPrice, productColors, toSummary, totalStock } from "@/lib/product"
+import { db, schema } from "@/db"
+import { categoryName, departmentOf, findCategory } from "@/lib/categories"
 import type { ProductFilters, SortValue } from "@/lib/filters"
+import { minPrice, productColors, toSummary, totalStock } from "@/lib/product"
 import type { Product, ProductSummary, Review } from "@/lib/types"
 
 /**
- * Catalog reads. They run against the hard-coded demo data for now; in Milestone 2 the bodies become
- * Drizzle queries (Postgres full-text search + pg_trgm) and the signatures stay the same.
+ * Catalog reads. The active catalog is small (tens of products), so it is loaded in one query and
+ * cached; filters, facets and search then run over that snapshot without another database trip.
+ * Admin edits, orders and stock changes expire the cache through CATALOG_TAG.
  */
 
-const activeProducts = () => products.filter((p) => p.status === "active")
-const summarize = (list: Product[]) => list.map((p) => toSummary(p, MOCK_NOW))
+export const CATALOG_TAG = "catalog"
+export const REVIEWS_TAG = "reviews"
+
+/* Loading products from the database */
+
+function fetchProductRows(where?: SQL) {
+  return db().query.products.findMany({
+    where,
+    with: {
+      category: { columns: { slug: true } },
+      variants: { orderBy: (v, { asc }) => [asc(v.sortOrder)] },
+      media: { orderBy: (m, { asc }) => [asc(m.sortOrder)] },
+    },
+    orderBy: (p, { desc }) => [desc(p.createdAt)],
+  })
+}
+
+type ProductRow = Awaited<ReturnType<typeof fetchProductRows>>[number]
+
+/** Maps a database row (with its category, variants and media) to the UI's Product type. */
+function toProduct(row: ProductRow): Product {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    brand: row.brand,
+    categorySlug: row.category.slug,
+    department: departmentOf(row.category.slug),
+    shortDescription: row.shortDescription,
+    description: row.description,
+    status: row.status,
+    basePriceCents: row.basePriceCents,
+    compareAtPriceCents: row.compareAtPriceCents ?? undefined,
+    tags: row.tags,
+    optionLabel: row.optionLabel ?? undefined,
+    specs: row.specs,
+    compatibleWith: row.compatibleWith,
+    featured: row.featured,
+    ratingAvg: Math.round(row.ratingAvg * 10) / 10,
+    ratingCount: row.ratingCount,
+    media: row.media.map((m) => ({ id: m.id, url: m.url, alt: m.alt })),
+    variants: row.variants.map((v) => ({
+      id: v.id,
+      sku: v.sku,
+      name: v.name,
+      color: v.color ?? undefined,
+      colorHex: v.colorHex ?? undefined,
+      option: v.option ?? undefined,
+      priceCents: v.priceCents ?? undefined,
+      stock: v.stock,
+      isDefault: v.isDefault,
+    })),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+/** Every product regardless of status, uncached (the admin always sees the latest). */
+export async function loadAllProducts(): Promise<Product[]> {
+  return (await fetchProductRows()).map(toProduct)
+}
+
+/** One product by id regardless of status, uncached. */
+export async function loadProduct(id: string): Promise<Product | undefined> {
+  const [row] = await fetchProductRows(eq(schema.products.id, id))
+  return row ? toProduct(row) : undefined
+}
+
+type Catalog = { products: Product[]; loadedAt: string }
+
+/** The active catalog, cached until an edit expires it (and hourly as a safety net). */
+export async function getCatalog(): Promise<Catalog> {
+  "use cache"
+  cacheTag(CATALOG_TAG)
+  cacheLife("hours")
+  const rows = await fetchProductRows(eq(schema.products.status, "active"))
+  return { products: rows.map(toProduct), loadedAt: new Date().toISOString() }
+}
+
+const summarize = (catalog: Catalog, list: Product[]) => list.map((p) => toSummary(p, catalog.loadedAt))
+
+/* Listing and facets */
 
 export const PAGE_SIZE = 12
 
@@ -60,8 +142,9 @@ function sortProducts(list: Product[], sort: SortValue): Product[] {
   }
 }
 
-export async function listProducts(filters: ProductFilters, pool?: Product[]): Promise<ProductListResult> {
-  const base = (pool ?? activeProducts()).filter((p) => inCategory(p, filters.category))
+export async function listProducts(filters: ProductFilters): Promise<ProductListResult> {
+  const catalog = await getCatalog()
+  const base = catalog.products.filter((p) => inCategory(p, filters.category))
 
   const matches = base.filter((p) => {
     if (filters.brands.length && !filters.brands.includes(p.brand)) return false
@@ -83,7 +166,7 @@ export async function listProducts(filters: ProductFilters, pool?: Product[]): P
   const subSource = match && !match.sub ? match.department.children : []
 
   return {
-    items: summarize(sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)),
+    items: summarize(catalog, sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)),
     total: sorted.length,
     page,
     pageCount,
@@ -106,37 +189,46 @@ export async function listProducts(filters: ProductFilters, pool?: Product[]): P
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | undefined> {
-  return activeProducts().find((p) => p.slug === slug)
+  return (await getCatalog()).products.find((p) => p.slug === slug)
 }
 
 export async function getProductSlugs(): Promise<string[]> {
-  return activeProducts().map((p) => p.slug)
+  return (await getCatalog()).products.map((p) => p.slug)
 }
 
 export async function getBestSellers(limit = 4): Promise<ProductSummary[]> {
-  return summarize(sortProducts(activeProducts(), "featured").slice(0, limit))
+  const catalog = await getCatalog()
+  return summarize(catalog, sortProducts(catalog.products, "featured").slice(0, limit))
 }
 
 export async function getNewArrivals(limit = 4): Promise<ProductSummary[]> {
-  return summarize(sortProducts(activeProducts(), "newest").slice(0, limit))
+  const catalog = await getCatalog()
+  return summarize(catalog, sortProducts(catalog.products, "newest").slice(0, limit))
 }
 
 export async function getRelatedProducts(product: Product, limit = 4): Promise<ProductSummary[]> {
-  const others = activeProducts().filter((p) => p.id !== product.id)
+  const catalog = await getCatalog()
+  const others = catalog.products.filter((p) => p.id !== product.id)
   const sameCategory = others.filter((p) => p.categorySlug === product.categorySlug)
   const sameDepartment = others.filter((p) => p.department === product.department && !sameCategory.includes(p))
   const rest = sortProducts(others.filter((p) => !sameCategory.includes(p) && !sameDepartment.includes(p)), "featured")
-  return summarize([...sameCategory, ...sameDepartment, ...rest].slice(0, limit))
+  return summarize(catalog, [...sameCategory, ...sameDepartment, ...rest].slice(0, limit))
 }
 
+/** Summaries for the given ids, in that order; ids of inactive or deleted products are skipped. */
 export async function getProductSummaries(ids?: string[]): Promise<ProductSummary[]> {
-  const all = activeProducts()
-  return summarize(ids ? all.filter((p) => ids.includes(p.id)) : all)
+  const catalog = await getCatalog()
+  if (!ids) return summarize(catalog, catalog.products)
+  const byId = new Map(catalog.products.map((p) => [p.id, p]))
+  return summarize(
+    catalog,
+    ids.map((id) => byId.get(id)).filter((p): p is Product => !!p)
+  )
 }
 
 export async function getDepartmentCounts(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {}
-  for (const p of activeProducts()) {
+  for (const p of (await getCatalog()).products) {
     counts[p.department] = (counts[p.department] ?? 0) + 1
     counts[p.categorySlug] = (counts[p.categorySlug] ?? 0) + 1
   }
@@ -145,8 +237,30 @@ export async function getDepartmentCounts(): Promise<Record<string, number>> {
 
 /* Reviews */
 
+export function toReview(r: typeof schema.reviews.$inferSelect): Review {
+  return {
+    id: r.id,
+    productId: r.productId,
+    author: r.authorName,
+    rating: r.rating,
+    title: r.title,
+    body: r.body,
+    status: r.status,
+    verified: r.verified,
+    createdAt: r.createdAt.toISOString(),
+  }
+}
+
 export async function getProductReviews(productId: string): Promise<Review[]> {
-  return reviews.filter((r) => r.productId === productId && r.status === "published")
+  "use cache"
+  cacheTag(REVIEWS_TAG)
+  cacheLife("hours")
+  const rows = await db()
+    .select()
+    .from(schema.reviews)
+    .where(and(eq(schema.reviews.productId, productId), eq(schema.reviews.status, "published")))
+    .orderBy(desc(schema.reviews.createdAt))
+  return rows.map(toReview)
 }
 
 /** Star distribution (5 → 1) consistent with the stored average and count. */
@@ -175,11 +289,11 @@ export type SearchIndexEntry = {
 
 /** A compact index for the instant-search palette in the header. */
 export async function getSearchIndex(): Promise<SearchIndexEntry[]> {
-  return activeProducts().map((p) => ({
+  return (await getCatalog()).products.map((p) => ({
     slug: p.slug,
     name: p.name,
     brand: p.brand,
-    image: p.media[0].url,
+    image: p.media[0]?.url ?? "",
     priceCents: minPrice(p),
     category: categoryName(p.categorySlug),
     keywords: [p.brand, ...p.tags, ...p.compatibleWith, categoryName(p.categorySlug)].join(" ").toLowerCase(),
@@ -221,9 +335,9 @@ function fieldsOf(p: Product): Field[] {
 }
 
 // Words that typo correction can snap to: names, brands, tags, categories and device names.
-const vocabulary = () => {
+function vocabulary(products: Product[]) {
   const words = new Set<string>()
-  for (const p of activeProducts()) {
+  for (const p of products) {
     for (const f of fieldsOf(p).slice(0, 5)) for (const w of f.text.split(" ")) if (w.length > 2) words.add(w)
   }
   for (const d of categoryTree) {
@@ -268,12 +382,13 @@ export async function searchProducts(query: string): Promise<SearchResult> {
   const raw = normalize(query).split(" ").filter(Boolean)
   if (raw.length === 0) return { items: [] }
 
-  const vocab = vocabulary()
+  const catalog = await getCatalog()
+  const vocab = vocabulary(catalog.products)
   const tokens = raw.flatMap((t) => correct(t, vocab).split(" "))
   const corrected = tokens.join(" ") !== raw.join(" ") ? tokens.join(" ") : undefined
 
   const scoreAll = (requireAll: boolean) =>
-    activeProducts()
+    catalog.products
       .map((p) => {
         const fields = fieldsOf(p)
         let score = 0
@@ -292,5 +407,5 @@ export async function searchProducts(query: string): Promise<SearchResult> {
   // Every word must match; if nothing does, fall back to products that match any word.
   let scored = scoreAll(true)
   if (scored.length === 0) scored = scoreAll(false)
-  return { items: summarize(scored.map((s) => s.p)), correctedQuery: corrected }
+  return { items: summarize(catalog, scored.map((s) => s.p)), correctedQuery: corrected }
 }

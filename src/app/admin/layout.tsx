@@ -12,8 +12,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Skeleton } from "@/components/ui/skeleton"
 import { requireAdmin } from "@/lib/auth/session"
 import { initials } from "@/lib/format"
-import { getAdminReviews } from "@/server/queries/admin"
-import { listOrders } from "@/server/queries/orders"
+import { getAdminCounts } from "@/server/queries/orders"
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s · Admin · Ceylon Royal Mobile" },
@@ -34,8 +33,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
 
 async function AdminShell({ children }: { children: React.ReactNode }) {
   const user = await requireAdmin()
-  const [orders, reviews] = await Promise.all([listOrders({ status: "paid", page: 1 }), getAdminReviews()])
-  const counts = { pendingOrders: orders.total, hiddenReviews: reviews.filter((r) => r.status === "hidden").length }
+  const counts = await getAdminCounts()
 
   return (
     <SidebarProvider>
@@ -45,7 +43,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="h-5" />
           <Badge variant="outline" className="hidden font-normal text-muted-foreground sm:inline-flex">
-            Sample data · changes aren&apos;t saved
+            Live data · test payments only
           </Badge>
           <div className="ml-auto flex items-center gap-2">
             <Button asChild variant="ghost" size="sm">

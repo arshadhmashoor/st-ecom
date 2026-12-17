@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { lookupOrder, type LookupState } from "@/server/actions/orders"
 
-export function OrderLookupForm({ example }: { example: { email: string; orderNumber: string } }) {
+export function OrderLookupForm({ example }: { example?: { email: string; orderNumber: string } }) {
   const [state, action, pending] = useActionState<LookupState, FormData>(lookupOrder, {})
 
   return (
@@ -51,10 +51,12 @@ export function OrderLookupForm({ example }: { example: { email: string; orderNu
         {pending ? <Spinner data-icon="inline-start" /> : <SearchIcon data-icon="inline-start" />}
         Find my order
       </Button>
-      <p className="rounded-xl bg-secondary/70 px-4 py-3 text-xs text-muted-foreground">
-        Demo: try <span className="font-mono text-foreground">{example.orderNumber}</span> with{" "}
-        <span className="font-mono text-foreground">{example.email}</span>
-      </p>
+      {example && (
+        <p className="rounded-xl bg-secondary/70 px-4 py-3 text-xs text-muted-foreground">
+          Demo: try <span className="font-mono text-foreground">{example.orderNumber}</span> with{" "}
+          <span className="font-mono text-foreground">{example.email}</span>
+        </p>
+      )}
     </form>
   )
 }

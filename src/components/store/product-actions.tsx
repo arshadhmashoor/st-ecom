@@ -1,14 +1,16 @@
 "use client"
 
 import { HeartIcon, ShoppingBagIcon } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { addToCart, openCartSheet } from "@/lib/client/cart"
-import { toggleWishlist, useWishlist } from "@/lib/client/wishlist"
+import { hydrateWishlist, markSaved, useWishlistState } from "@/lib/client/wishlist"
 import type { ProductSummary } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { setWishlisted } from "@/server/actions/wishlist"
 
 /** Quick add from a product card: adds the default variant and opens the cart drawer. */
 export function AddToCartButton({ product, className }: { product: ProductSummary; className?: string }) {
@@ -52,7 +54,39 @@ export function WishlistButton({
   variant?: "floating" | "outline"
 }) {
   const router = useRouter()
-  const saved = useWishlist().includes(productId)
+  const pathname = usePathname()
+  const { status, ids } = useWishlistState()
+  const [busy, setBusy] = useState(false)
+  const saved = ids.includes(productId)
+
+  const askToSignIn = () =>
+    toast("Sign in to save items", {
+      description: "Your wishlist is kept with your account, on every device.",
+      action: { label: "Sign in", onClick: () => router.push(`/sign-in?next=${encodeURIComponent(pathname)}`) },
+    })
+
+  async function toggle() {
+    if (status === "guest") return askToSignIn()
+    if (status === "loading" || busy) return
+    const next = !saved
+    markSaved(productId, next)
+    setBusy(true)
+    const result = await setWishlisted({ productId, saved: next }).catch(() => null)
+    setBusy(false)
+    if (!result?.ok) {
+      markSaved(productId, !next)
+      if (result?.error === "signin") {
+        hydrateWishlist({ status: "guest", ids: [] })
+        return askToSignIn()
+      }
+      toast.error("Couldn't update your wishlist", { description: result?.error ?? "Check your connection and try again." })
+      return
+    }
+    toast(next ? "Saved to your wishlist" : "Removed from your wishlist", {
+      description: productName,
+      action: next ? { label: "View", onClick: () => router.push("/account/wishlist") } : undefined,
+    })
+  }
   return (
     <Button
       variant={variant === "outline" ? "outline" : "ghost"}
@@ -64,13 +98,7 @@ export function WishlistButton({
         variant === "outline" && "size-11 hover:text-brand",
         className
       )}
-      onClick={() => {
-        const now = toggleWishlist(productId)
-        toast(now ? "Saved to your wishlist" : "Removed from your wishlist", {
-          description: productName,
-          action: now ? { label: "View", onClick: () => router.push("/account/wishlist") } : undefined,
-        })
-      }}
+      onClick={toggle}
     >
       <HeartIcon className={cn("size-4.5", saved && "fill-brand text-brand")} />
     </Button>

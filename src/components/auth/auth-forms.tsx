@@ -108,6 +108,7 @@ function FormError({ message }: { message?: string }) {
 
 const notices: Record<string, string> = {
   callback: "Google sign-in didn't finish. Please try again.",
+  access_denied: "Google sign-in was cancelled. Try again, or use your email and password.",
   INVALID_TOKEN: "That reset link is invalid or has expired. Request a new one.",
 }
 
@@ -143,7 +144,8 @@ function GoogleButton({ label }: { label: string }) {
           authClient.signIn.social({
             provider: "google",
             callbackURL,
-            errorCallbackURL: new URL("/sign-in?error=callback", origin).href,
+            // Better Auth appends ?error=<code> (e.g. access_denied when the visitor cancels).
+            errorCallbackURL: new URL(`/sign-in?next=${encodeURIComponent(nextPath())}`, origin).href,
           }),
         )
         // On success the browser is already leaving for Google, so the spinner stays.
@@ -311,7 +313,7 @@ export function SignUpForm() {
               email: v.email,
               password: v.password,
               // Where the email verification link lands, if verification is switched on.
-              callbackURL: new URL("/auth/callback?next=/account", window.location.origin).href,
+              callbackURL: new URL("/auth/callback?next=/", window.location.origin).href,
             }),
           )
           if (error) {

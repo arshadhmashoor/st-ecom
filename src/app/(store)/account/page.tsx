@@ -2,30 +2,33 @@ import { ArrowRightIcon, HeartIcon, MapPinIcon, PackageIcon, StarIcon } from "lu
 import type { Metadata } from "next"
 import Link from "next/link"
 
-import { LastOrderNotice } from "@/components/account/last-order-notice"
+import { NoOrders } from "@/components/account/no-orders"
 import { OrderCard } from "@/components/account/order-card"
 import { WishlistCount } from "@/components/account/wishlist-count"
 import { AddressBlock, OrderTimeline } from "@/components/orders/order-parts"
-import { SampleBadge } from "@/components/account/sample-badge"
 import { Button } from "@/components/ui/button"
 import { requireUser } from "@/lib/auth/session"
-import { demoAddress } from "@/lib/mock/customers"
 import { formatDate } from "@/lib/format"
 import { formatPrice } from "@/lib/money"
 import { PAID_STATUSES } from "@/lib/orders"
+import { getCustomerProfile, getWishlistIds } from "@/server/queries/customer"
 import { getAccountOrders } from "@/server/queries/orders"
 
 export const metadata: Metadata = { title: "My account", robots: { index: false } }
 
 export default async function AccountPage() {
   const user = await requireUser()
-  const orders = await getAccountOrders(user.id)
+  const [orders, profile, wishlist] = await Promise.all([
+    getAccountOrders(user.id),
+    getCustomerProfile(user.id),
+    getWishlistIds(user.id),
+  ])
   const active = orders.find((o) => ["paid", "processing", "shipped"].includes(o.status))
   const spent = orders.filter((o) => PAID_STATUSES.includes(o.status)).reduce((s, o) => s + o.totalCents - o.refundedCents, 0)
 
   const stats = [
     { label: "Orders", value: orders.length, icon: PackageIcon, href: "/account/orders" },
-    { label: "Saved items", value: <WishlistCount />, icon: HeartIcon, href: "/account/wishlist" },
+    { label: "Saved items", value: <WishlistCount initial={wishlist.length} />, icon: HeartIcon, href: "/account/wishlist" },
     { label: "Total spent", value: formatPrice(spent), icon: StarIcon, href: "/account/orders" },
   ]
 
@@ -36,8 +39,6 @@ export default async function AccountPage() {
         <h1 className="text-4xl sm:text-5xl">Hello, {user.name.split(" ")[0]}</h1>
         <p className="text-muted-foreground">Member since {formatDate(user.createdAt)}</p>
       </header>
-
-      <LastOrderNotice />
 
       <ul className="grid gap-4 sm:grid-cols-3">
         {stats.map(({ label, value, icon: Icon, href }) => (
@@ -74,19 +75,20 @@ export default async function AccountPage() {
 
       <section className="space-y-4">
         <div className="flex items-end justify-between">
-          <div className="flex items-center gap-3">
-            <h2 className="text-2xl">Recent orders</h2>
-            <SampleBadge />
-          </div>
+          <h2 className="text-2xl">Recent orders</h2>
           <Link href="/account/orders" className="text-sm font-medium hover:text-brand">
             View all
           </Link>
         </div>
-        <div className="space-y-3">
-          {orders.slice(0, 3).map((o) => (
-            <OrderCard key={o.id} order={o} href={`/account/orders/${o.orderNumber}`} />
-          ))}
-        </div>
+        {orders.length ? (
+          <div className="space-y-3">
+            {orders.slice(0, 3).map((o) => (
+              <OrderCard key={o.id} order={o} href={`/account/orders/${o.orderNumber}`} />
+            ))}
+          </div>
+        ) : (
+          <NoOrders />
+        )}
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
@@ -94,7 +96,17 @@ export default async function AccountPage() {
           <h2 className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold tracking-[0.18em] uppercase">
             <MapPinIcon className="size-4 text-brand" /> Default address
           </h2>
-          <AddressBlock address={demoAddress} />
+          {profile.address ? (
+            <AddressBlock address={profile.address} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No address saved yet.{" "}
+              <Link href="/account/settings" className="font-medium text-foreground underline-offset-4 hover:underline">
+                Add one in settings
+              </Link>{" "}
+              to speed up checkout.
+            </p>
+          )}
         </div>
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5">
           <div>

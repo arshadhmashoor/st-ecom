@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatDate } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { setReviewStatus } from "@/server/actions/admin-reviews"
 import type { AdminReviewRow } from "@/server/queries/admin"
 
 type Status = AdminReviewRow["status"]
@@ -42,12 +43,26 @@ export function ReviewsModeration({ reviews }: { reviews: AdminReviewRow[] }) {
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE))
   const current = Math.min(page, pageCount - 1)
 
-  function toggle(r: AdminReviewRow) {
-    const next: Status = status[r.id] === "published" ? "hidden" : "published"
+  /** Optimistic: the row moves right away and moves back if the server refuses. */
+  async function apply(r: AdminReviewRow, next: Status) {
+    const previous = status[r.id]
     setStatus((s) => ({ ...s, [r.id]: next }))
+    const result = await setReviewStatus({ reviewId: r.id, status: next }).catch(() => null)
+    if (!result?.ok) {
+      setStatus((s) => ({ ...s, [r.id]: previous }))
+      toast.error("Couldn't update the review", { description: result?.error ?? "Check your connection and try again." })
+      return false
+    }
+    return true
+  }
+
+  async function toggle(r: AdminReviewRow) {
+    const previous = status[r.id]
+    const next: Status = previous === "published" ? "hidden" : "published"
+    if (!(await apply(r, next))) return
     toast(next === "hidden" ? `Hid ${r.author}'s review` : `Published ${r.author}'s review`, {
-      description: `${r.productName}'s rating would be recalculated. Demo only.`,
-      action: { label: "Undo", onClick: () => setStatus((s) => ({ ...s, [r.id]: status[r.id] })) },
+      description: `${r.productName}'s rating was updated.`,
+      action: { label: "Undo", onClick: () => void apply(r, previous) },
     })
   }
 

@@ -13,8 +13,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { authClient, authErrorMessage, runAuth } from "@/lib/auth/client"
 import type { Address } from "@/lib/types"
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+import { saveAddress, setEmailPreference } from "@/server/actions/account"
 
 /** Submit handler with a busy flag; `run` returns false to keep the form as it is. */
 function useAction(run: (data: FormData, form: HTMLFormElement) => Promise<boolean | void>) {
@@ -53,19 +52,6 @@ function Field({ id, label, ...props }: { id: string; label: string } & React.Co
   )
 }
 
-/** For the address and email preferences, which are sample-only until the database is connected. */
-function useSave(message: string) {
-  const [saving, setSaving] = useState(false)
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    setSaving(true)
-    await wait(700)
-    setSaving(false)
-    toast.success(message, { description: "Demo only: changes aren't stored yet." })
-  }
-  return { saving, onSubmit }
-}
-
 function SaveButton({ saving, children = "Save changes" }: { saving: boolean; children?: ReactNode }) {
   return (
     <Button type="submit" disabled={saving}>
@@ -80,13 +66,16 @@ export function SettingsForms({
   isAdmin,
   hasPassword,
   address,
+  emailPreferences,
 }: {
   user: { name: string; email: string }
   /** Admins manage the store, so they don't get the account deletion request. */
   isAdmin: boolean
   /** False for accounts that only sign in with Google: there is no password to change. */
   hasPassword: boolean
-  address: Address
+  /** The saved default shipping address, if any. */
+  address?: Address
+  emailPreferences: { restock: boolean; newsletter: boolean }
 }) {
   const router = useRouter()
   const profile = useAction(async (data) => {
@@ -108,8 +97,30 @@ export function SettingsForms({
     form.reset()
     toast.success("Password changed", { description: "Other devices have been signed out." })
   })
-  const addr = useSave("Address saved")
-  const [prefs, setPrefs] = useState({ orders: true, newsletter: false, restock: true })
+  const addr = useAction(async (data) => {
+    const result = await saveAddress({
+      name: user.name,
+      line1: data.get("line1"),
+      line2: data.get("line2"),
+      city: data.get("city"),
+      state: data.get("state"),
+      postalCode: data.get("zip"),
+    }).catch(() => null)
+    if (!result?.ok) return void toast.error("Couldn't save your address", { description: result?.error ?? "Check your connection and try again." })
+    toast.success("Address saved", { description: "We'll fill it in for you at checkout." })
+    router.refresh()
+  })
+  const [prefs, setPrefs] = useState({ orders: true, ...emailPreferences })
+
+  async function changePreference(key: "restock" | "newsletter", label: string, value: boolean) {
+    setPrefs((s) => ({ ...s, [key]: value }))
+    const result = await setEmailPreference({ key, value }).catch(() => null)
+    if (!result?.ok) {
+      setPrefs((s) => ({ ...s, [key]: !value }))
+      return void toast.error("Couldn't update your email settings", { description: result?.error ?? "Try again." })
+    }
+    toast(value ? `Subscribed to ${label.toLowerCase()}` : `Unsubscribed from ${label.toLowerCase()}`)
+  }
 
   return (
     <div className="space-y-6">
@@ -148,12 +159,12 @@ export function SettingsForms({
 
       <Card title="Shipping address" description="Used as the default at checkout. We ship within the US.">
         <form className="space-y-4" onSubmit={addr.onSubmit}>
-          <Field id="line1" label="Street address" defaultValue={address.line1} autoComplete="address-line1" />
-          <Field id="line2" label="Apartment, suite (optional)" defaultValue={address.line2} autoComplete="address-line2" />
+          <Field id="line1" name="line1" label="Street address" defaultValue={address?.line1} autoComplete="address-line1" required />
+          <Field id="line2" name="line2" label="Apartment, suite (optional)" defaultValue={address?.line2} autoComplete="address-line2" />
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field id="city" label="City" defaultValue={address.city} autoComplete="address-level2" />
-            <Field id="state" label="State" defaultValue={address.state} autoComplete="address-level1" />
-            <Field id="zip" label="ZIP code" defaultValue={address.postalCode} autoComplete="postal-code" />
+            <Field id="city" name="city" label="City" defaultValue={address?.city} autoComplete="address-level2" required />
+            <Field id="state" name="state" label="State" defaultValue={address?.state} autoComplete="address-level1" placeholder="NY" maxLength={2} required />
+            <Field id="zip" name="zip" label="ZIP code" defaultValue={address?.postalCode} autoComplete="postal-code" inputMode="numeric" required />
           </div>
           <SaveButton saving={addr.saving}>Save address</SaveButton>
         </form>
@@ -176,8 +187,7 @@ export function SettingsForms({
                 checked={prefs[p.key as keyof typeof prefs]}
                 disabled={p.locked}
                 onCheckedChange={(v) => {
-                  setPrefs((s) => ({ ...s, [p.key]: v }))
-                  toast(v ? `Subscribed to ${p.label.toLowerCase()}` : `Unsubscribed from ${p.label.toLowerCase()}`)
+                  if (p.key !== "orders") void changePreference(p.key as "restock" | "newsletter", p.label, v)
                 }}
               />
             </li>

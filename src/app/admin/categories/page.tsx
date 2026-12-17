@@ -3,22 +3,24 @@ import type { Metadata } from "next"
 import Link from "next/link"
 
 import { AdminPageHeader } from "@/components/admin/admin-page-header"
-import { CategoryDialog, DeleteCategoryButton } from "@/components/admin/category-actions"
 import { getCategoryRows } from "@/server/queries/admin"
 
 export const metadata: Metadata = { title: "Categories" }
 
+/**
+ * The category tree is defined in code (src/config/categories.ts) and mirrored into the database
+ * by the seed, so the menus, filters and URLs built from it stay stable. This page shows it with
+ * live product counts; products are moved between categories from their own pages.
+ */
 export default async function AdminCategoriesPage() {
   const departments = await getCategoryRows()
-  const parents = departments.map((d) => ({ slug: d.slug, name: d.name }))
   const subCount = departments.reduce((s, d) => s + d.children.length, 0)
 
   return (
     <>
       <AdminPageHeader
         title="Categories"
-        description={`${departments.length} departments and ${subCount} categories. A category with products can't be deleted.`}
-        actions={<CategoryDialog parents={parents} />}
+        description={`${departments.length} departments and ${subCount} categories. The tree is set in the store's code so menus and URLs stay stable; product counts are live.`}
       />
       <div className="grid gap-6 lg:grid-cols-2">
         {departments.map((d) => (
@@ -42,7 +44,6 @@ export default async function AdminCategoriesPage() {
                 >
                   <ExternalLinkIcon className="size-4" />
                 </Link>
-                <CategoryDialog parents={parents} category={{ name: d.name, slug: d.slug, description: d.description }} />
               </div>
             </header>
             <ul className="divide-y divide-border">
@@ -52,13 +53,17 @@ export default async function AdminCategoriesPage() {
                     <p className="text-sm">{c.name}</p>
                     <p className="text-xs text-muted-foreground">/category/{c.slug}</p>
                   </div>
-                  <span className="w-20 text-right text-sm text-muted-foreground tabular-nums">
+                  <span className="w-24 text-right text-sm text-muted-foreground tabular-nums">
                     {c.productCount} {c.productCount === 1 ? "product" : "products"}
                   </span>
-                  <div className="flex items-center">
-                    <CategoryDialog parents={parents} category={{ name: c.name, slug: c.slug, parent: d.slug }} />
-                    <DeleteCategoryButton name={c.name} productCount={c.productCount} />
-                  </div>
+                  <Link
+                    href={`/category/${c.slug}`}
+                    target="_blank"
+                    aria-label={`View ${c.name} in the store`}
+                    className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <ExternalLinkIcon className="size-4" />
+                  </Link>
                 </li>
               ))}
             </ul>

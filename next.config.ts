@@ -4,10 +4,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Vercel Hobby's image optimizer has a small monthly quota, so images are served as-is:
-  // local images are pre-sized WebP files, and catalog media will come from ImageKit (PLAN.md §1).
+  // Vercel Hobby's image optimizer has a small monthly quota, so it is never used: uploads are
+  // resized by ImageKit's CDN and the bundled sample photos are pre-sized WebP files.
   images: {
-    unoptimized: true,
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
   },
   turbopack: {
     rules: {

@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation"
 import { useState, type ReactNode } from "react"
 import { Controller, useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form"
 import { toast } from "sonner"
-import { z } from "zod"
 
 import { MediaManager, type MediaItem } from "@/components/admin/media-manager"
 import { ProductStatusBadge } from "@/components/admin/status-badges"
@@ -31,52 +30,10 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { categoryTree } from "@/config/categories"
+import { productFormSchema, type ProductFormValues as Values } from "@/lib/product-schema"
 import type { Product } from "@/lib/types"
 import { cn } from "@/lib/utils"
-
-const money = /^\d+(\.\d{1,2})?$/
-
-const schema = z
-  .object({
-    name: z.string().trim().min(3, "Use at least 3 characters"),
-    slug: z
-      .string()
-      .trim()
-      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Lowercase letters and numbers, joined by dashes"),
-    brand: z.string().trim().min(1, "Add the brand"),
-    shortDescription: z.string().trim().min(10, "Write a short sentence").max(160, "Keep it under 160 characters"),
-    description: z.string().trim().min(20, "Write a little more"),
-    status: z.enum(["draft", "active", "archived"]),
-    categorySlug: z.string().min(1, "Pick a category"),
-    featured: z.boolean(),
-    tags: z.string(),
-    price: z.string().regex(money, "Enter a price like 49.99"),
-    compareAt: z.string().regex(/^(\d+(\.\d{1,2})?)?$/, "Enter a price like 59.99"),
-    optionLabel: z.string(),
-    variants: z
-      .array(
-        z.object({
-          id: z.string(),
-          name: z.string().trim().min(1, "Name it"),
-          sku: z.string().trim().regex(/^[A-Z0-9-]+$/, "Capitals, digits, dashes"),
-          colorHex: z.string(),
-          price: z.string().regex(/^(\d+(\.\d{1,2})?)?$/, "e.g. 49.99"),
-          stock: z.number({ error: "Number" }).int("Whole number").min(0, "0 or more"),
-        })
-      )
-      .min(1, "Add at least one variant"),
-    specs: z.array(z.object({ label: z.string().trim().min(1, "Required"), value: z.string().trim().min(1, "Required") })),
-  })
-  .refine((v) => !v.compareAt || Number(v.compareAt) > Number(v.price), {
-    path: ["compareAt"],
-    message: "Should be higher than the price",
-  })
-  .refine((v) => new Set(v.variants.map((x) => x.sku)).size === v.variants.length, {
-    path: ["variants"],
-    message: "Each variant needs its own SKU",
-  })
-
-type Values = z.infer<typeof schema>
+import { deleteProduct, saveProduct } from "@/server/actions/admin-products"
 
 const toDollars = (cents?: number) => (cents === undefined ? "" : (cents / 100).toFixed(2))
 const slugify = (s: string) =>
@@ -127,17 +84,22 @@ function Section({ title, description, children, action }: { title: string; desc
   )
 }
 
-export function ProductForm({ product }: { product?: Product }) {
+/**
+ * Creates or edits a product. The page remounts this form (keyed by the product's updatedAt) after
+ * each save, so new variants pick up their database ids.
+ */
+export function ProductForm({ product }: { product?: Product & { hasOrders?: boolean } }) {
   const router = useRouter()
   const isNew = !product
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [media, setMedia] = useState<MediaItem[]>(
-    product?.media.map((m, i) => ({ id: `m-${i}-${m.url}`, url: m.url, alt: m.alt })) ?? []
+    product?.media.map((m, i) => ({ id: m.id ?? `m-${i}`, url: m.url, alt: m.alt })) ?? []
   )
   const [devices, setDevices] = useState<string[]>(product?.compatibleWith ?? [])
   const [deviceDraft, setDeviceDraft] = useState("")
 
-  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults(product), mode: "onTouched" })
+  const form = useForm<Values>({ resolver: zodResolver(productFormSchema), defaultValues: defaults(product), mode: "onTouched" })
   const variants = useFieldArray({ control: form.control, name: "variants" })
   const specs = useFieldArray({ control: form.control, name: "specs" })
   const [name, status, short, variantValues] = useWatch({
@@ -160,16 +122,54 @@ export function ProductForm({ product }: { product?: Product }) {
     )
   }
 
-  async function onValid() {
-    if (media.some((m) => m.progress !== undefined && m.progress < 100)) {
+  async function onValid(values: Values) {
+    if (media.some((m) => m.progress !== undefined)) {
       toast.error("Wait for the uploads to finish")
       return
     }
     setSaving(true)
-    await new Promise((r) => setTimeout(r, 800))
-    setSaving(false)
-    toast.success(isNew ? "Product created" : "Changes saved", { description: "Demo only: nothing is stored yet." })
-    if (isNew) router.push("/admin/products")
+    try {
+      const res = await saveProduct({
+        id: product?.id,
+        values,
+        media: media.map((m) => ({ url: m.url, alt: m.alt, fileId: m.fileId })),
+        compatibleWith: devices,
+      })
+      if (!res.ok) {
+        toast.error(isNew ? "Couldn't create the product" : "Couldn't save the changes", { description: res.error })
+        return
+      }
+      toast.success(isNew ? "Product created" : "Changes saved", {
+        description: values.status === "active" ? "It's live in the store." : "It's hidden from the store until it's active.",
+      })
+      if (isNew) router.push(`/admin/products/${res.data.id}`)
+    } catch {
+      toast.error("Couldn't reach the server", { description: "Check your connection and try again." })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function onDelete() {
+    if (!product) return
+    setDeleting(true)
+    try {
+      const res = await deleteProduct({ id: product.id })
+      if (!res.ok) {
+        toast.error("Couldn't delete the product", { description: res.error })
+        return
+      }
+      toast.success(res.data.archived ? "Product archived" : "Product deleted", {
+        description: res.data.archived
+          ? "It appears on past orders, so it was archived and hidden from the store."
+          : "Its images were removed from storage.",
+      })
+      router.push("/admin/products")
+    } catch {
+      toast.error("Couldn't reach the server", { description: "Check your connection and try again." })
+    } finally {
+      setDeleting(false)
+    }
   }
 
   function addDevice() {
@@ -204,7 +204,7 @@ export function ProductForm({ product }: { product?: Product }) {
               </Link>
             </Button>
           )}
-          <Button type="submit" size="lg" disabled={saving}>
+          <Button type="submit" size="lg" disabled={saving || deleting}>
             {saving && <Spinner data-icon="inline-start" />}
             {isNew ? "Create product" : "Save changes"}
           </Button>
@@ -488,28 +488,31 @@ export function ProductForm({ product }: { product?: Product }) {
           {!isNew && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button type="button" variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive">
-                  <Trash2Icon data-icon="inline-start" />
-                  Delete product
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={deleting || saving || (product.hasOrders && product.status === "archived")}
+                  className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                >
+                  {deleting ? <Spinner data-icon="inline-start" /> : <Trash2Icon data-icon="inline-start" />}
+                  {product.hasOrders ? "Archive product" : "Delete product"}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete “{product.name}”?</AlertDialogTitle>
+                  <AlertDialogTitle>
+                    {product.hasOrders ? `Archive “${product.name}”?` : `Delete “${product.name}”?`}
+                  </AlertDialogTitle>
                   <AlertDialogDescription>
-                    Products that appear in past orders are archived instead, so order history stays intact. Its images are removed from storage.
+                    {product.hasOrders
+                      ? "It appears on past orders, so it's archived instead of deleted: it leaves the store and order history stays intact."
+                      : "This removes the product, its variants and its uploaded images for good."}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    className="bg-destructive text-white hover:bg-destructive/90"
-                    onClick={() => {
-                      toast("Product archived", { description: "It has past orders, so it was archived. Demo only." })
-                      router.push("/admin/products")
-                    }}
-                  >
-                    Delete
+                  <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" onClick={onDelete}>
+                    {product.hasOrders ? "Archive" : "Delete"}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>

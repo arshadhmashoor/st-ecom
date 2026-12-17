@@ -41,13 +41,19 @@ export function ReviewsSection({ product, reviews }: { product: Product; reviews
               </li>
             ))}
           </ul>
-          <ReviewDialog productName={product.name} />
+          <ReviewDialog productId={product.id} productName={product.name} />
         </div>
 
         <div>
-          <p className="mb-2 text-sm text-muted-foreground">
-            Showing {reviews.length} of {product.ratingCount.toLocaleString("en-US")} reviews, newest first
-          </p>
+          {reviews.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
+              No written reviews yet. Bought one? Be the first to share what you think.
+            </p>
+          ) : (
+            <p className="mb-2 text-sm text-muted-foreground">
+              Showing {reviews.length} of {product.ratingCount.toLocaleString("en-US")} reviews, newest first
+            </p>
+          )}
           <ul className="divide-y divide-border">
             {reviews.map((r) => (
               <li key={r.id} className="space-y-2.5 py-6">

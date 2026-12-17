@@ -28,7 +28,8 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useMemo, useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import { ProductStatusBadge, StockLevel } from "@/components/admin/status-badges"
@@ -43,6 +44,7 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { categoryTree } from "@/config/categories"
@@ -50,6 +52,7 @@ import { categoryName } from "@/lib/categories"
 import { formatDate } from "@/lib/format"
 import { formatPrice } from "@/lib/money"
 import type { ProductStatus } from "@/lib/types"
+import { archiveProduct, duplicateProduct } from "@/server/actions/admin-products"
 import type { AdminProductRow } from "@/server/queries/admin"
 
 function SortHeader({ label, dir, onClick, className }: { label: string; dir: false | "asc" | "desc"; onClick: () => void; className?: string }) {
@@ -60,6 +63,74 @@ function SortHeader({ label, dir, onClick, className }: { label: string; dir: fa
       <Icon className={`size-3.5 ${dir ? "" : "opacity-40"}`} aria-hidden />
       <span className="sr-only">{dir === "asc" ? "sorted ascending" : dir === "desc" ? "sorted descending" : "sortable"}</span>
     </button>
+  )
+}
+
+function RowActions({ product }: { product: AdminProductRow }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+
+  const run = (work: () => Promise<void>) =>
+    start(async () => {
+      try {
+        await work()
+      } catch {
+        toast.error("Couldn't reach the server", { description: "Check your connection and try again." })
+      }
+    })
+
+  const duplicate = () =>
+    run(async () => {
+      const res = await duplicateProduct({ id: product.id })
+      if (!res.ok) return void toast.error("Couldn't duplicate the product", { description: res.error })
+      toast.success(`Duplicated “${product.name}” as a draft`, { description: "Its variants start with no stock." })
+      router.push(`/admin/products/${res.data.id}`)
+    })
+
+  const archive = () =>
+    run(async () => {
+      const res = await archiveProduct({ id: product.id })
+      if (!res.ok) return void toast.error("Couldn't archive the product", { description: res.error })
+      toast.success(`Archived “${product.name}”`, { description: "It's hidden from the store. Set it active again from its page." })
+    })
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" disabled={pending} aria-label={`Actions for ${product.name}`}>
+          {pending ? <Spinner /> : <MoreHorizontalIcon />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem asChild>
+          <Link href={`/admin/products/${product.id}`}>
+            <PencilIcon />
+            Edit
+          </Link>
+        </DropdownMenuItem>
+        {product.status === "active" && (
+          <DropdownMenuItem asChild>
+            <Link href={`/products/${product.slug}`} target="_blank">
+              <ExternalLinkIcon />
+              View in store
+            </Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={duplicate}>
+          <CopyIcon />
+          Duplicate
+        </DropdownMenuItem>
+        {product.status !== "archived" && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={archive}>
+              <ArchiveIcon />
+              Archive
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -136,43 +207,7 @@ const columns = helper.columns([
   helper.display({
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,
-    cell: ({ row }) => (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${row.original.name}`}>
-            <MoreHorizontalIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem asChild>
-            <Link href={`/admin/products/${row.original.id}`}>
-              <PencilIcon />
-              Edit
-            </Link>
-          </DropdownMenuItem>
-          {row.original.status === "active" && (
-            <DropdownMenuItem asChild>
-              <Link href={`/products/${row.original.slug}`} target="_blank">
-                <ExternalLinkIcon />
-                View in store
-              </Link>
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => toast.success(`Duplicated “${row.original.name}” as a draft`, { description: "Demo only: nothing was saved." })}>
-            <CopyIcon />
-            Duplicate
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => toast(`Archived “${row.original.name}”`, { description: "It has orders, so it's archived rather than deleted. Demo only." })}
-          >
-            <ArchiveIcon />
-            Archive
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    ),
+    cell: ({ row }) => <RowActions product={row.original} />,
   }),
 ])
 

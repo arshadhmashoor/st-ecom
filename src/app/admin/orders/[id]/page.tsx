@@ -8,13 +8,9 @@ import { OrderManager } from "@/components/admin/order-manager"
 import { AddressBlock, OrderItems, OrderStatusBadge, OrderTimeline, OrderTotals, TrackingCard } from "@/components/orders/order-parts"
 import { Button } from "@/components/ui/button"
 import { formatDate, formatDateTime } from "@/lib/format"
-import { getOrderById, getOrderEmails, getOrderIds, listCustomers } from "@/server/queries/orders"
+import { getCustomerHistory, getOrderById, getOrderEmails } from "@/server/queries/orders"
 
 export const metadata: Metadata = { title: "Order" }
-
-export async function generateStaticParams() {
-  return (await getOrderIds()).map((id) => ({ id }))
-}
 
 export default function AdminOrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   return (
@@ -37,8 +33,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
   const { id } = await params
   const order = await getOrderById(id)
   if (!order) notFound()
-  const [emails, customers] = await Promise.all([getOrderEmails(order.orderNumber), listCustomers()])
-  const customer = customers.find((c) => c.id === order.customerId)
+  const [emails, history] = await Promise.all([getOrderEmails(order.id), getCustomerHistory(order)])
   const units = order.items.reduce((s, i) => s + i.quantity, 0)
 
   return (
@@ -107,6 +102,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
         <aside className="space-y-6 lg:sticky lg:top-24">
           <OrderManager
             order={{
+              id: order.id,
               orderNumber: order.orderNumber,
               status: order.status,
               totalCents: order.totalCents,
@@ -120,13 +116,16 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
               {order.email}
             </a>
             <p className="mt-2 text-xs text-muted-foreground">
-              {customer
-                ? `${customer.orderCount} ${customer.orderCount === 1 ? "order" : "orders"} · customer since ${formatDate(customer.createdAt)}`
-                : "Guest checkout"}
+              {order.customerId ? "Account" : "Guest checkout"} · {history.orderCount}{" "}
+              {history.orderCount === 1 ? "paid order" : "paid orders"} · first ordered {formatDate(history.firstOrderAt)}
             </p>
           </Section>
           <Section title="Ship to">
-            <AddressBlock address={order.shippingAddress} />
+            {order.shippingAddress ? (
+              <AddressBlock address={order.shippingAddress} />
+            ) : (
+              <p className="text-sm text-muted-foreground">No address on this order.</p>
+            )}
             <p className="mt-3 text-xs text-muted-foreground">
               {order.shippingMethod === "express" ? "Express, 1–2 business days" : "Standard, 3–5 business days"}
             </p>

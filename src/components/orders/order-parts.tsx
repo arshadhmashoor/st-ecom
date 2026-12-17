@@ -119,7 +119,8 @@ export function OrderTotals({ order }: { order: Order }) {
       label: `Shipping (${order.shippingMethod === "express" ? "Express" : "Standard"})`,
       value: order.shippingCents === 0 ? "Free" : formatPrice(order.shippingCents),
     },
-    { label: "Tax", value: formatPrice(order.taxCents) },
+    // Shown only for orders that were charged tax (tax is off unless an admin turns it on).
+    ...(order.taxCents > 0 ? [{ label: "Tax", value: formatPrice(order.taxCents) }] : []),
   ]
   return (
     <dl className="space-y-2 text-sm">
@@ -214,10 +215,12 @@ export function OrderDetail({ order }: { order: Order }) {
           <h2 className="mb-4 font-sans text-sm font-semibold tracking-[0.18em] uppercase">Summary</h2>
           <OrderTotals order={order} />
         </section>
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-          <h2 className="mb-3 font-sans text-sm font-semibold tracking-[0.18em] uppercase">Ship to</h2>
-          <AddressBlock address={order.shippingAddress} />
-        </section>
+        {order.shippingAddress && (
+          <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+            <h2 className="mb-3 font-sans text-sm font-semibold tracking-[0.18em] uppercase">Ship to</h2>
+            <AddressBlock address={order.shippingAddress} />
+          </section>
+        )}
         <section className="rounded-2xl border border-border bg-card p-5 text-sm sm:p-6">
           <h2 className="mb-3 font-sans text-sm font-semibold tracking-[0.18em] uppercase">Payment</h2>
           <p className="text-muted-foreground">Visa ending 4242 (Stripe test mode)</p>

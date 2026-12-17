@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
-import { orders } from "@/lib/mock/orders"
+import { findOrderForLookup } from "@/server/queries/orders"
 
 export type LookupState = { error?: string; fields?: { email?: string; orderNumber?: string } }
 
@@ -26,9 +26,7 @@ export async function lookupOrder(_prev: LookupState, formData: FormData): Promi
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check the details and try again.", fields: raw }
   }
-  const order = orders.find(
-    (o) => o.orderNumber === parsed.data.orderNumber && o.email.toLowerCase() === parsed.data.email.toLowerCase()
-  )
+  const order = await findOrderForLookup(parsed.data.orderNumber, parsed.data.email)
   if (!order) {
     return { error: "We couldn't find an order with those details. Check your confirmation email.", fields: raw }
   }
