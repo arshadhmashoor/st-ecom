@@ -19,16 +19,21 @@ Ceylon Royal Mobile is a premium, responsive online store for smartphones and mo
 
 ## Features (roadmap)
 
+Every page is built and clickable now, running on sample data. Next, each one is wired to Neon, Stripe, ImageKit and Resend.
+
 - [x] Design system (royal black & gold), responsive layout, 8-department category tree
-- [x] Landing page: lifestyle hero, department tiles, best sellers and new arrivals, editorial banners, newsletter (sample data for now)
-- [ ] Product catalog with search, filters, sorting and pagination
-- [ ] Product pages with image galleries, video showcases and color and model/storage variants, plus spec sheets
-- [ ] Guest + account carts (merged on sign-in) and wishlist
-- [ ] Stripe Checkout with stock reservation, tax and shipping options
-- [ ] Order history with status timeline and tracking numbers
-- [ ] Admin dashboard: products, media uploads, inventory, orders, refunds, reviews, analytics
-- [ ] Verified-purchase reviews
-- [ ] Transactional emails with an in-app outbox
+- [x] Landing page: lifestyle hero, department tiles, best sellers and new arrivals, editorial banners, newsletter
+- [x] Catalog UI: shop and category pages with filters, sorting and pagination, plus search with typo correction
+- [x] Product pages: image gallery with zoom, colour and model/storage variants, stock states, spec sheets and reviews
+- [x] Cart drawer and cart page, wishlist, and a simulated checkout (the cart lives in the browser for now)
+- [x] Account: order history with a status timeline and tracking, wishlist, settings; guest order lookup
+- [x] Admin UI: sales dashboard, products with variants and drag-to-reorder media, categories, inventory, orders with status changes and refunds, reviews moderation, customers, email outbox
+- [ ] Neon Postgres + Drizzle behind the same queries, with full-text search
+- [ ] Neon Auth sign-in (email/password + Google), carts merged on sign-in
+- [ ] Stripe Checkout with stock reservation, tax and shipping options, webhooks and refunds
+- [ ] ImageKit media uploads
+- [ ] Transactional emails through Resend, recorded in the outbox
+- [ ] Tests (Vitest, Playwright) and CI
 - [ ] **v2:** AI shopping assistant, visual search, AI descriptions and comparisons
 
 ## Local development
@@ -43,4 +48,4 @@ See `.env.example` for every variable and where to find it.
 
 ## Credits
 
-Landing page photos are from [Unsplash](https://unsplash.com) under the Unsplash License. Photographers are credited in [`public/images/home/CREDITS.md`](public/images/home/CREDITS.md). The Ceylon Royal Mobile logo belongs to the store owner.
+Photos are from [Unsplash](https://unsplash.com) under the Unsplash License. Photographers are credited in [`public/images/home/CREDITS.md`](public/images/home/CREDITS.md) (landing page) and [`public/images/products/CREDITS.md`](public/images/products/CREDITS.md) (products). Product names and brands are fictional. The Ceylon Royal Mobile logo belongs to the store owner.

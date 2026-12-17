@@ -1,0 +1,19 @@
+import type { Metadata } from "next"
+
+import { WishlistView } from "@/components/account/wishlist-view"
+import { getProductSummaries } from "@/server/queries/catalog"
+
+export const metadata: Metadata = { title: "Wishlist", robots: { index: false } }
+
+export default async function WishlistPage() {
+  const products = await getProductSummaries()
+  return (
+    <div className="space-y-6">
+      <header className="space-y-2">
+        <h1 className="text-4xl">Wishlist</h1>
+        <p className="text-muted-foreground">Things you&apos;ve saved for later. We&apos;ll email you if they go on sale.</p>
+      </header>
+      <WishlistView products={products} />
+    </div>
+  )
+}

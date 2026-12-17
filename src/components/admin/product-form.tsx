@@ -1,0 +1,522 @@
+"use client"
+
+import { zodResolver } from "@hookform/resolvers/zod"
+import { ArrowLeftIcon, ExternalLinkIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useState, type ReactNode } from "react"
+import { Controller, useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form"
+import { toast } from "sonner"
+import { z } from "zod"
+
+import { MediaManager, type MediaItem } from "@/components/admin/media-manager"
+import { ProductStatusBadge } from "@/components/admin/status-badges"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
+import { Textarea } from "@/components/ui/textarea"
+import { categoryTree } from "@/config/categories"
+import type { Product } from "@/lib/types"
+import { cn } from "@/lib/utils"
+
+const money = /^\d+(\.\d{1,2})?$/
+
+const schema = z
+  .object({
+    name: z.string().trim().min(3, "Use at least 3 characters"),
+    slug: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Lowercase letters and numbers, joined by dashes"),
+    brand: z.string().trim().min(1, "Add the brand"),
+    shortDescription: z.string().trim().min(10, "Write a short sentence").max(160, "Keep it under 160 characters"),
+    description: z.string().trim().min(20, "Write a little more"),
+    status: z.enum(["draft", "active", "archived"]),
+    categorySlug: z.string().min(1, "Pick a category"),
+    featured: z.boolean(),
+    tags: z.string(),
+    price: z.string().regex(money, "Enter a price like 49.99"),
+    compareAt: z.string().regex(/^(\d+(\.\d{1,2})?)?$/, "Enter a price like 59.99"),
+    optionLabel: z.string(),
+    variants: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string().trim().min(1, "Name it"),
+          sku: z.string().trim().regex(/^[A-Z0-9-]+$/, "Capitals, digits, dashes"),
+          colorHex: z.string(),
+          price: z.string().regex(/^(\d+(\.\d{1,2})?)?$/, "e.g. 49.99"),
+          stock: z.number({ error: "Number" }).int("Whole number").min(0, "0 or more"),
+        })
+      )
+      .min(1, "Add at least one variant"),
+    specs: z.array(z.object({ label: z.string().trim().min(1, "Required"), value: z.string().trim().min(1, "Required") })),
+  })
+  .refine((v) => !v.compareAt || Number(v.compareAt) > Number(v.price), {
+    path: ["compareAt"],
+    message: "Should be higher than the price",
+  })
+  .refine((v) => new Set(v.variants.map((x) => x.sku)).size === v.variants.length, {
+    path: ["variants"],
+    message: "Each variant needs its own SKU",
+  })
+
+type Values = z.infer<typeof schema>
+
+const toDollars = (cents?: number) => (cents === undefined ? "" : (cents / 100).toFixed(2))
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+
+function defaults(p?: Product): Values {
+  return {
+    name: p?.name ?? "",
+    slug: p?.slug ?? "",
+    brand: p?.brand ?? "Ceylon Royal",
+    shortDescription: p?.shortDescription ?? "",
+    description: p?.description ?? "",
+    status: p?.status ?? "draft",
+    categorySlug: p?.categorySlug ?? "",
+    featured: p?.featured ?? false,
+    tags: p?.tags.join(", ") ?? "",
+    price: toDollars(p?.basePriceCents),
+    compareAt: toDollars(p?.compareAtPriceCents),
+    optionLabel: p?.optionLabel ?? "",
+    variants: p?.variants.map((v) => ({
+      id: v.id,
+      name: v.name,
+      sku: v.sku,
+      colorHex: v.colorHex ?? "",
+      price: toDollars(v.priceCents),
+      stock: v.stock,
+    })) ?? [{ id: "new-1", name: "Default", sku: "", colorHex: "", price: "", stock: 0 }],
+    specs: p?.specs ?? [{ label: "", value: "" }],
+  }
+}
+
+function Section({ title, description, children, action }: { title: string; description?: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-border bg-card p-5 md:p-6">
+      <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="font-sans text-base font-semibold">{title}</h2>
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        </div>
+        {action}
+      </div>
+      <div className="space-y-5">{children}</div>
+    </section>
+  )
+}
+
+export function ProductForm({ product }: { product?: Product }) {
+  const router = useRouter()
+  const isNew = !product
+  const [saving, setSaving] = useState(false)
+  const [media, setMedia] = useState<MediaItem[]>(
+    product?.media.map((m, i) => ({ id: `m-${i}-${m.url}`, url: m.url, alt: m.alt })) ?? []
+  )
+  const [devices, setDevices] = useState<string[]>(product?.compatibleWith ?? [])
+  const [deviceDraft, setDeviceDraft] = useState("")
+
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: defaults(product), mode: "onTouched" })
+  const variants = useFieldArray({ control: form.control, name: "variants" })
+  const specs = useFieldArray({ control: form.control, name: "specs" })
+  const [name, status, short, variantValues] = useWatch({
+    control: form.control,
+    name: ["name", "status", "shortDescription", "variants"],
+  })
+
+  const err = (path: FieldPath<Values>) => form.getFieldState(path, form.formState).error
+
+  // A render helper rather than a component: a component declared in here would remount (and drop focus) on every keystroke.
+  function textInput({ path, label, hint, ...props }: { path: FieldPath<Values>; label: string; hint?: string } & React.ComponentProps<typeof Input>) {
+    const e = err(path)
+    return (
+      <Field data-invalid={!!e}>
+        <FieldLabel htmlFor={path}>{label}</FieldLabel>
+        <Input id={path} aria-invalid={!!e} className="h-10" {...form.register(path)} {...props} />
+        {hint && !e && <FieldDescription>{hint}</FieldDescription>}
+        <FieldError errors={[e]} />
+      </Field>
+    )
+  }
+
+  async function onValid() {
+    if (media.some((m) => m.progress !== undefined && m.progress < 100)) {
+      toast.error("Wait for the uploads to finish")
+      return
+    }
+    setSaving(true)
+    await new Promise((r) => setTimeout(r, 800))
+    setSaving(false)
+    toast.success(isNew ? "Product created" : "Changes saved", { description: "Demo only: nothing is stored yet." })
+    if (isNew) router.push("/admin/products")
+  }
+
+  function addDevice() {
+    const d = deviceDraft.trim()
+    if (d && !devices.some((x) => x.toLowerCase() === d.toLowerCase())) setDevices([...devices, d])
+    setDeviceDraft("")
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={form.handleSubmit(onValid, () => toast.error("Check the highlighted fields"))}
+      className="space-y-6"
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-3">
+          <Link href="/admin/products" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeftIcon className="size-4" />
+            Products
+          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl md:text-4xl">{isNew ? "New product" : name || product.name}</h1>
+            {!isNew && <ProductStatusBadge status={status} />}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {product?.status === "active" && (
+            <Button asChild variant="outline" size="lg">
+              <Link href={`/products/${product.slug}`} target="_blank">
+                View in store
+                <ExternalLinkIcon data-icon="inline-end" />
+              </Link>
+            </Button>
+          )}
+          <Button type="submit" size="lg" disabled={saving}>
+            {saving && <Spinner data-icon="inline-start" />}
+            {isNew ? "Create product" : "Save changes"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="min-w-0 space-y-6">
+          <Section title="Details">
+            {textInput({
+              path: "name",
+              label: "Name",
+              onBlur: (e) => {
+                void form.register("name").onBlur(e)
+                if (!form.getValues("slug")) form.setValue("slug", slugify(e.target.value), { shouldValidate: true })
+              },
+            })}
+            <Field data-invalid={!!err("slug")}>
+              <FieldLabel htmlFor="slug">URL</FieldLabel>
+              <InputGroup className="h-10">
+                <InputGroupAddon>
+                  <InputGroupText>/products/</InputGroupText>
+                </InputGroupAddon>
+                <InputGroupInput id="slug" aria-invalid={!!err("slug")} {...form.register("slug")} />
+              </InputGroup>
+              <FieldError errors={[err("slug")]} />
+            </Field>
+            <div className="grid gap-5 sm:grid-cols-2">
+              {textInput({ path: "brand", label: "Brand" })}
+              {textInput({ path: "tags", label: "Tags", hint: "Comma separated, used by search" })}
+            </div>
+            <Field data-invalid={!!err("shortDescription")}>
+              <div className="flex items-center justify-between">
+                <FieldLabel htmlFor="shortDescription">Short description</FieldLabel>
+                <span className={cn("text-xs tabular-nums text-muted-foreground", short.length > 160 && "text-destructive")}>
+                  {short.length}/160
+                </span>
+              </div>
+              <Input id="shortDescription" className="h-10" aria-invalid={!!err("shortDescription")} {...form.register("shortDescription")} />
+              <FieldError errors={[err("shortDescription")]} />
+            </Field>
+            <Field data-invalid={!!err("description")}>
+              <FieldLabel htmlFor="description">Description</FieldLabel>
+              <Textarea id="description" rows={6} aria-invalid={!!err("description")} {...form.register("description")} />
+              <FieldError errors={[err("description")]} />
+            </Field>
+          </Section>
+
+          <Section title="Media" description="Photos for the gallery, cards and search results.">
+            <MediaManager items={media} onChange={setMedia} productName={name} />
+          </Section>
+
+          <Section
+            title="Variants"
+            description="Each variant has its own SKU and stock. Leave the price empty to use the base price."
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  variants.append({ id: `new-${Date.now()}`, name: "", sku: "", colorHex: "", price: "", stock: 0 })
+                }
+              >
+                <PlusIcon data-icon="inline-start" />
+                Add variant
+              </Button>
+            }
+          >
+            {textInput({
+              path: "optionLabel",
+              label: "Option name",
+              placeholder: "e.g. Storage, Model, Length",
+              hint: "Shown above the option picker on the product page",
+            })}
+            <div className="space-y-3">
+              <div className="hidden grid-cols-[2.25rem_1fr_9rem_6rem_5rem_2rem] gap-2 px-1 text-xs font-medium text-muted-foreground md:grid">
+                <span>Colour</span>
+                <span>Variant</span>
+                <span>SKU</span>
+                <span>Price</span>
+                <span>Stock</span>
+                <span className="sr-only">Remove</span>
+              </div>
+              {variants.fields.map((field, i) => {
+                const swatch = variantValues[i]?.colorHex
+                return (
+                  <div
+                    key={field.id}
+                    className="grid grid-cols-[2.25rem_1fr_2rem] gap-2 rounded-xl border border-border p-3 md:grid-cols-[2.25rem_1fr_9rem_6rem_5rem_2rem] md:border-0 md:p-0"
+                  >
+                    <label className="relative size-9 cursor-pointer overflow-hidden rounded-full border border-input" title="Pick a colour">
+                      <span className="absolute inset-0" style={{ background: swatch || "repeating-linear-gradient(45deg, var(--muted), var(--muted) 4px, var(--card) 4px, var(--card) 8px)" }} />
+                      <input type="color" className="sr-only" aria-label={`Colour for variant ${i + 1}`} {...form.register(`variants.${i}.colorHex`)} />
+                    </label>
+                    <Input placeholder="Variant name" aria-label={`Variant ${i + 1} name`} aria-invalid={!!err(`variants.${i}.name`)} className="h-9" {...form.register(`variants.${i}.name`)} />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="md:order-last"
+                      disabled={variants.fields.length === 1}
+                      onClick={() => variants.remove(i)}
+                      aria-label={`Remove variant ${i + 1}`}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                    <div className="col-span-3 grid grid-cols-[1fr_6rem_5rem] gap-2 md:col-span-1 md:contents">
+                      <Input placeholder="SKU" aria-label={`Variant ${i + 1} SKU`} aria-invalid={!!err(`variants.${i}.sku`)} className="h-9 font-mono text-xs uppercase" {...form.register(`variants.${i}.sku`, { setValueAs: (v: string) => v.toUpperCase() })} />
+                      <Input placeholder="Base" inputMode="decimal" aria-label={`Variant ${i + 1} price`} aria-invalid={!!err(`variants.${i}.price`)} className="h-9 tabular-nums" {...form.register(`variants.${i}.price`)} />
+                      <Input type="number" min={0} aria-label={`Variant ${i + 1} stock`} aria-invalid={!!err(`variants.${i}.stock`)} className="h-9 tabular-nums" {...form.register(`variants.${i}.stock`, { valueAsNumber: true })} />
+                    </div>
+                    {(err(`variants.${i}.name`) || err(`variants.${i}.sku`) || err(`variants.${i}.price`) || err(`variants.${i}.stock`)) && (
+                      <p className="col-span-full text-xs text-destructive">
+                        {[err(`variants.${i}.name`), err(`variants.${i}.sku`), err(`variants.${i}.price`), err(`variants.${i}.stock`)]
+                          .filter(Boolean)
+                          .map((e) => e!.message)
+                          .join(" · ")}
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+              {form.formState.errors.variants?.root?.message || form.formState.errors.variants?.message ? (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.variants?.root?.message ?? form.formState.errors.variants?.message}
+                </p>
+              ) : null}
+            </div>
+          </Section>
+
+          <Section
+            title="Specifications"
+            description="Shown as a table on the product page."
+            action={
+              <Button type="button" variant="outline" size="sm" onClick={() => specs.append({ label: "", value: "" })}>
+                <PlusIcon data-icon="inline-start" />
+                Add row
+              </Button>
+            }
+          >
+            <div className="space-y-2">
+              {specs.fields.map((field, i) => (
+                <div key={field.id} className="grid grid-cols-[minmax(0,10rem)_1fr_2rem] gap-2">
+                  <Input placeholder="Label" aria-label={`Spec ${i + 1} label`} aria-invalid={!!err(`specs.${i}.label`)} className="h-9" {...form.register(`specs.${i}.label`)} />
+                  <Input placeholder="Value" aria-label={`Spec ${i + 1} value`} aria-invalid={!!err(`specs.${i}.value`)} className="h-9" {...form.register(`specs.${i}.value`)} />
+                  <Button type="button" variant="ghost" size="icon" onClick={() => specs.remove(i)} aria-label={`Remove spec ${i + 1}`}>
+                    <Trash2Icon />
+                  </Button>
+                </div>
+              ))}
+              {specs.fields.length === 0 && <p className="text-sm text-muted-foreground">No specifications yet.</p>}
+            </div>
+          </Section>
+        </div>
+
+        <div className="space-y-6 lg:sticky lg:top-24">
+          <Section title="Status">
+            <Controller
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor="status" className="sr-only">Status</FieldLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="status" className="h-10 w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">Active: visible in the store</SelectItem>
+                      <SelectItem value="draft">Draft: hidden</SelectItem>
+                      <SelectItem value="archived">Archived: hidden, kept for orders</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="featured"
+              render={({ field }) => (
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="featured" className="text-sm">
+                    <span className="font-medium">Featured</span>
+                    <span className="block text-xs text-muted-foreground">Can appear in home page picks</span>
+                  </label>
+                  <Switch id="featured" checked={field.value} onCheckedChange={field.onChange} />
+                </div>
+              )}
+            />
+          </Section>
+
+          <Section title="Pricing">
+            <div className="grid grid-cols-2 gap-3">
+              {(["price", "compareAt"] as const).map((path) => (
+                <Field key={path} data-invalid={!!err(path)}>
+                  <FieldLabel htmlFor={path}>{path === "price" ? "Price" : "Compare at"}</FieldLabel>
+                  <InputGroup className="h-10">
+                    <InputGroupAddon>
+                      <InputGroupText>$</InputGroupText>
+                    </InputGroupAddon>
+                    <InputGroupInput id={path} inputMode="decimal" placeholder={path === "compareAt" ? "Optional" : "0.00"} aria-invalid={!!err(path)} className="tabular-nums" {...form.register(path)} />
+                  </InputGroup>
+                </Field>
+              ))}
+            </div>
+            <FieldError errors={[err("price"), err("compareAt")]} />
+            <p className="text-xs text-muted-foreground">A compare-at price shows the product as on sale.</p>
+          </Section>
+
+          <Section title="Category">
+            <Controller
+              control={form.control}
+              name="categorySlug"
+              render={({ field }) => (
+                <Field data-invalid={!!err("categorySlug")}>
+                  <FieldLabel htmlFor="category" className="sr-only">Category</FieldLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id="category" className="h-10 w-full" aria-invalid={!!err("categorySlug")}>
+                      <SelectValue placeholder="Pick a category" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-80">
+                      {categoryTree.map((d) => (
+                        <SelectGroup key={d.slug}>
+                          <SelectLabel>{d.name}</SelectLabel>
+                          {d.children.map((c) => (
+                            <SelectItem key={c.slug} value={c.slug}>
+                              {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError errors={[err("categorySlug")]} />
+                </Field>
+              )}
+            />
+          </Section>
+
+          <Section title="Works with" description="Devices this fits. Shoppers can filter by these.">
+            <div className="flex gap-2">
+              <Input
+                value={deviceDraft}
+                onChange={(e) => setDeviceDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    addDevice()
+                  }
+                }}
+                placeholder="e.g. iPhone 16 Pro"
+                aria-label="Add a compatible device"
+                className="h-9"
+              />
+              <Button type="button" variant="outline" onClick={addDevice} className="h-9">
+                Add
+              </Button>
+            </div>
+            {devices.length > 0 ? (
+              <ul className="flex flex-wrap gap-1.5">
+                {devices.map((d) => (
+                  <li key={d} className="inline-flex items-center gap-1 rounded-full bg-secondary py-1 pr-1 pl-2.5 text-xs">
+                    {d}
+                    <button
+                      type="button"
+                      onClick={() => setDevices(devices.filter((x) => x !== d))}
+                      aria-label={`Remove ${d}`}
+                      className="grid size-4 place-items-center rounded-full hover:bg-foreground/10"
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">None listed. Leave empty for products that aren&apos;t device-specific.</p>
+            )}
+          </Section>
+
+          {!isNew && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive">
+                  <Trash2Icon data-icon="inline-start" />
+                  Delete product
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete “{product.name}”?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Products that appear in past orders are archived instead, so order history stays intact. Its images are removed from storage.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="bg-destructive text-white hover:bg-destructive/90"
+                    onClick={() => {
+                      toast("Product archived", { description: "It has past orders, so it was archived. Demo only." })
+                      router.push("/admin/products")
+                    }}
+                  >
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
+      </div>
+    </form>
+  )
+}

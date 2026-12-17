@@ -8,11 +8,12 @@ import { Perks } from "@/components/home/perks"
 import { ProductRow } from "@/components/home/product-row"
 import { SetupBanner } from "@/components/home/setup-banner"
 import { Story } from "@/components/home/story"
-import { bestSellers, newArrivals } from "@/lib/mock/catalog"
+import { getBestSellers, getNewArrivals } from "@/server/queries/catalog"
 
 // Landing page. Section order follows the home page reference (design/ui_design_ref.png).
 // Data is hard-coded in src/lib/mock until the catalog moves to Neon (PLAN.md, Milestone 2).
-export default function HomePage() {
+export default async function HomePage() {
+  const [bestSellers, newArrivals] = await Promise.all([getBestSellers(4), getNewArrivals(4)])
   return (
     <>
       <Hero />
@@ -21,8 +22,8 @@ export default function HomePage() {
       <FeatureBanners />
       <ProductRow
         eyebrow="Best sellers"
-        title="Our most loved accessories"
-        href="/shop?sort=rating"
+        title="Our most loved picks"
+        href="/shop"
         products={bestSellers}
       />
       <Story />
