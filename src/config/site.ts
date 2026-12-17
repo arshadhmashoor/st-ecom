@@ -1,10 +1,10 @@
 import { categoryTree } from "@/config/categories"
 
 export const siteConfig = {
-  name: "The Royal Mobile",
+  name: "Ceylon Royal Mobile",
   tagline: "Premium phones & mobile accessories",
   description:
-    "The Royal Mobile is a premium online store for smartphones and mobile accessories: chargers, cables, earbuds, headphones, speakers, cases, tempered glass and more.",
+    "Ceylon Royal Mobile is a premium online store for smartphones and mobile accessories: chargers, cables, earbuds, headphones, speakers, cases, tempered glass and more.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   currency: "USD",
   locale: "en-US",
