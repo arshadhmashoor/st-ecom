@@ -16,52 +16,63 @@ type SiteHeaderProps = {
   searchSlot?: ReactNode
 }
 
+const iconButton = "hover:text-brand"
+
+// `dark` applies the royal-black + gold brand tokens from globals.css; page content stays light.
 export function SiteHeader({ cartSlot, accountSlot, searchSlot }: SiteHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
-      <div className="container-page flex h-16 items-center gap-4">
-        <MobileNav />
-        <Logo className="shrink-0" />
-        <nav aria-label="Main" className="ml-8 hidden items-center gap-6 lg:flex">
-          {siteConfig.nav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {item.title}
-            </Link>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-1">
+    <header className="dark sticky top-0 z-40 border-b border-brand/25 bg-background text-foreground">
+      <div className="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 lg:h-[4.5rem]">
+        <div className="flex items-center gap-1">
+          <MobileNav />
           {searchSlot ?? (
-            <Button variant="ghost" size="icon" asChild>
+            <Button variant="ghost" size="icon" className={iconButton} asChild>
               <Link href="/search" aria-label="Search">
-                <SearchIcon className="size-[18px]" />
+                <SearchIcon className="size-4.5" />
               </Link>
             </Button>
           )}
-          <Button variant="ghost" size="icon" className="hidden sm:inline-flex" asChild>
+        </div>
+
+        <Logo />
+
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" size="icon" className={`hidden sm:inline-flex ${iconButton}`} asChild>
             <Link href="/account/wishlist" aria-label="Wishlist">
-              <HeartIcon className="size-[18px]" />
+              <HeartIcon className="size-4.5" />
             </Link>
           </Button>
           {accountSlot ?? (
-            <Button variant="ghost" size="icon" asChild>
+            <Button variant="ghost" size="icon" className={iconButton} asChild>
               <Link href="/account" aria-label="Account">
-                <UserIcon className="size-[18px]" />
+                <UserIcon className="size-4.5" />
               </Link>
             </Button>
           )}
           {cartSlot ?? (
-            <Button variant="ghost" size="icon" asChild>
+            <Button variant="ghost" size="icon" className={iconButton} asChild>
               <Link href="/cart" aria-label="Cart">
-                <ShoppingBagIcon className="size-[18px]" />
+                <ShoppingBagIcon className="size-4.5" />
               </Link>
             </Button>
           )}
         </div>
       </div>
+
+      <nav aria-label="Main" className="hidden border-t border-border lg:block">
+        <ul className="container-page flex h-11 items-center justify-center gap-7">
+          {siteConfig.nav.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="text-sm text-muted-foreground transition-colors hover:text-brand"
+              >
+                {item.shortTitle}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </header>
   )
 }

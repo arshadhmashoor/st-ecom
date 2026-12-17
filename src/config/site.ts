@@ -1,24 +1,27 @@
+import { categoryTree } from "@/config/categories"
+
 export const siteConfig = {
-  name: "ST-ecom",
-  tagline: "Considered goods for everyday living",
+  name: "The Royal Mobile",
+  tagline: "Premium phones & mobile accessories",
   description:
-    "ST-ecom is a modern, premium online store for thoughtfully designed home goods, beauty, tech accessories and gifts.",
+    "The Royal Mobile is a premium online store for smartphones and mobile accessories: chargers, cables, earbuds, headphones, speakers, cases, tempered glass and more.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   currency: "USD",
   locale: "en-US",
+  /** `title` is used in the mobile menu, `shortTitle` in the desktop nav bar. */
   nav: [
-    { title: "Shop all", href: "/shop" },
-    { title: "Home & Living", href: "/category/home-living" },
-    { title: "Beauty", href: "/category/beauty" },
-    { title: "Tech", href: "/category/tech-accessories" },
-    { title: "Accessories", href: "/category/accessories" },
-    { title: "Gifts", href: "/category/gifts" },
+    { title: "Shop all", shortTitle: "Shop all", href: "/shop" },
+    ...categoryTree.map((c) => ({
+      title: c.name,
+      shortTitle: c.navLabel,
+      href: `/category/${c.slug}`,
+    })),
   ],
   footer: {
     shop: [
+      { title: "Shop all", href: "/shop" },
       { title: "New arrivals", href: "/shop?sort=newest" },
       { title: "Best sellers", href: "/shop?sort=rating" },
-      { title: "Gift ideas", href: "/category/gifts" },
     ],
     help: [
       { title: "Track an order", href: "/orders/lookup" },

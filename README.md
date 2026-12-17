@@ -1,15 +1,15 @@
-# ST·ecom — a modern full-stack e-commerce store
+# The Royal Mobile: a full-stack e-commerce store for phones & mobile accessories
 
 > **Live demo:** [st-ecom-ver.vercel.app](https://st-ecom-ver.vercel.app) · Payments run in **Stripe test mode** (use card `4242 4242 4242 4242`).
 
-ST-ecom is a premium, responsive online store built as a full-stack portfolio project. It covers the whole commerce loop: catalog, search and filters, product variants, cart, Stripe checkout, order tracking and a private admin dashboard with inventory and sales analytics.
+The Royal Mobile is a premium, responsive online store for smartphones and mobile accessories (chargers, cables, earbuds, headphones, speakers, cases, tempered glass and more), built as a full-stack portfolio project. It covers the whole commerce loop: catalog, search and filters, product variants, cart, Stripe checkout, order tracking and a private admin dashboard with inventory and sales analytics.
 
 ## Tech stack
 
 | Layer | Choice |
 |---|---|
 | Framework | **Next.js 16** (App Router, React Server Components, Server Actions, Cache Components) + **TypeScript** |
-| UI | **Tailwind CSS v4** + **shadcn/ui** (Radix), dark mode, minimal-luxury design system |
+| UI | **Tailwind CSS v4** + **shadcn/ui** (Radix), royal black-and-gold design system |
 | Database | **Neon Postgres** + **Drizzle ORM** (full-text search with `tsvector` + `pg_trgm`) |
 | Auth | **Neon Auth** (managed Better Auth) — email/password + Google |
 | Media | **ImageKit** — image/video uploads, CDN, on-the-fly transforms |
@@ -19,9 +19,9 @@ ST-ecom is a premium, responsive online store built as a full-stack portfolio pr
 
 ## Features (roadmap)
 
-- [x] Design system, responsive layout, dark mode
+- [x] Design system (royal black & gold), responsive layout, 8-department category tree
 - [ ] Product catalog with search, filters, sorting and pagination
-- [ ] Product pages with image galleries, video showcases and size/color variants
+- [ ] Product pages with image galleries, video showcases and color and model/storage variants, plus spec sheets
 - [ ] Guest + account carts (merged on sign-in) and wishlist
 - [ ] Stripe Checkout with stock reservation, tax and shipping options
 - [ ] Order history with status timeline and tracking numbers
