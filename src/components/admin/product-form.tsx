@@ -30,24 +30,18 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { categoryTree } from "@/config/categories"
-import { productFormSchema, type ProductFormValues as Values } from "@/lib/product-schema"
+import { productFormSchema, slugify, type ProductFormValues as Values } from "@/lib/product-schema"
 import type { Product } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { deleteProduct, saveProduct } from "@/server/actions/admin-products"
 
 const toDollars = (cents?: number) => (cents === undefined ? "" : (cents / 100).toFixed(2))
-const slugify = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
 
 function defaults(p?: Product): Values {
   return {
     name: p?.name ?? "",
     slug: p?.slug ?? "",
-    brand: p?.brand ?? "Ceylon Royal",
+    brand: p?.brand ?? "",
     shortDescription: p?.shortDescription ?? "",
     description: p?.description ?? "",
     status: p?.status ?? "draft",
@@ -64,17 +58,41 @@ function defaults(p?: Product): Values {
       colorHex: v.colorHex ?? "",
       price: toDollars(v.priceCents),
       stock: v.stock,
-    })) ?? [{ id: "new-1", name: "Default", sku: "", colorHex: "", price: "", stock: 0 }],
+    })) ?? [{ id: "new-1", name: "", sku: "", colorHex: "", price: "", stock: 0 }],
     specs: p?.specs ?? [{ label: "", value: "" }],
   }
 }
 
-function Section({ title, description, children, action }: { title: string; description?: string; children: ReactNode; action?: ReactNode }) {
+/** The mark beside a required field's label. Inputs carry aria-required for screen readers. */
+function Req() {
+  return (
+    <span aria-hidden="true" className="ml-0.5 text-destructive">
+      *
+    </span>
+  )
+}
+
+function Section({
+  title,
+  description,
+  children,
+  action,
+  required,
+}: {
+  title: string
+  description?: string
+  children: ReactNode
+  action?: ReactNode
+  required?: boolean
+}) {
   return (
     <section className="rounded-2xl border border-border bg-card p-5 md:p-6">
       <div className="mb-5 flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="font-sans text-base font-semibold">{title}</h2>
+          <h2 className="font-sans text-base font-semibold">
+            {title}
+            {required && <Req />}
+          </h2>
           {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
         {action}
@@ -108,14 +126,26 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
   })
 
   const err = (path: FieldPath<Values>) => form.getFieldState(path, form.formState).error
+  const mediaMissing = form.formState.isSubmitted && media.length === 0
 
   // A render helper rather than a component: a component declared in here would remount (and drop focus) on every keystroke.
-  function textInput({ path, label, hint, ...props }: { path: FieldPath<Values>; label: string; hint?: string } & React.ComponentProps<typeof Input>) {
+  function textInput({
+    path,
+    label,
+    hint,
+    required,
+    ...props
+  }: { path: FieldPath<Values>; label: string; hint?: string; required?: boolean } & React.ComponentProps<typeof Input>) {
     const e = err(path)
     return (
       <Field data-invalid={!!e}>
-        <FieldLabel htmlFor={path}>{label}</FieldLabel>
-        <Input id={path} aria-invalid={!!e} className="h-10" {...form.register(path)} {...props} />
+        <FieldLabel htmlFor={path}>
+          <span>
+            {label}
+            {required && <Req />}
+          </span>
+        </FieldLabel>
+        <Input id={path} aria-invalid={!!e} aria-required={required} className="h-10" {...form.register(path)} {...props} />
         {hint && !e && <FieldDescription>{hint}</FieldDescription>}
         <FieldError errors={[e]} />
       </Field>
@@ -123,6 +153,10 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
   }
 
   async function onValid(values: Values) {
+    if (media.length === 0) {
+      toast.error("Add at least one image")
+      return
+    }
     if (media.some((m) => m.progress !== undefined)) {
       toast.error("Wait for the uploads to finish")
       return
@@ -194,6 +228,9 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
             <h1 className="text-3xl md:text-4xl">{isNew ? "New product" : name || product.name}</h1>
             {!isNew && <ProductStatusBadge status={status} />}
           </div>
+          <p className="text-sm text-muted-foreground">
+            Fields marked <span className="text-destructive">*</span> are required. Everything else is optional.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {product?.status === "active" && (
@@ -217,6 +254,8 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
             {textInput({
               path: "name",
               label: "Name",
+              required: true,
+              placeholder: "e.g. Galaxy A55 5G",
               onBlur: (e) => {
                 void form.register("name").onBlur(e)
                 if (!form.getValues("slug")) form.setValue("slug", slugify(e.target.value), { shouldValidate: true })
@@ -228,38 +267,65 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
                 <InputGroupAddon>
                   <InputGroupText>/products/</InputGroupText>
                 </InputGroupAddon>
-                <InputGroupInput id="slug" aria-invalid={!!err("slug")} {...form.register("slug")} />
+                <InputGroupInput id="slug" placeholder="galaxy-a55-5g" aria-invalid={!!err("slug")} {...form.register("slug")} />
               </InputGroup>
+              {!err("slug") && <FieldDescription>Optional: filled in from the name. Lowercase letters, numbers and dashes.</FieldDescription>}
               <FieldError errors={[err("slug")]} />
             </Field>
             <div className="grid gap-5 sm:grid-cols-2">
-              {textInput({ path: "brand", label: "Brand" })}
-              {textInput({ path: "tags", label: "Tags", hint: "Comma separated, used by search" })}
+              {textInput({ path: "brand", label: "Brand", required: true, placeholder: "e.g. Samsung" })}
+              {textInput({ path: "tags", label: "Tags", required: true, placeholder: "e.g. 5g, android, unlocked", hint: "Comma separated, used by search" })}
             </div>
             <Field data-invalid={!!err("shortDescription")}>
               <div className="flex items-center justify-between">
-                <FieldLabel htmlFor="shortDescription">Short description</FieldLabel>
+                <FieldLabel htmlFor="shortDescription">
+                  <span>
+                    Short description
+                    <Req />
+                  </span>
+                </FieldLabel>
                 <span className={cn("text-xs tabular-nums text-muted-foreground", short.length > 160 && "text-destructive")}>
                   {short.length}/160
                 </span>
               </div>
-              <Input id="shortDescription" className="h-10" aria-invalid={!!err("shortDescription")} {...form.register("shortDescription")} />
+              <Input
+                id="shortDescription"
+                className="h-10"
+                placeholder="e.g. 6.6-inch AMOLED, 50 MP camera and a 5,000 mAh battery. Unlocked."
+                aria-required
+                aria-invalid={!!err("shortDescription")}
+                {...form.register("shortDescription")}
+              />
+              {!err("shortDescription") && <FieldDescription>One line, shown on product cards and in search results.</FieldDescription>}
               <FieldError errors={[err("shortDescription")]} />
             </Field>
             <Field data-invalid={!!err("description")}>
-              <FieldLabel htmlFor="description">Description</FieldLabel>
-              <Textarea id="description" rows={6} aria-invalid={!!err("description")} {...form.register("description")} />
+              <FieldLabel htmlFor="description">
+                <span>
+                  Description
+                  <Req />
+                </span>
+              </FieldLabel>
+              <Textarea
+                id="description"
+                rows={6}
+                placeholder="e.g. What it is and who it's for, the standout features, what's in the box and the warranty."
+                aria-required
+                aria-invalid={!!err("description")}
+                {...form.register("description")}
+              />
               <FieldError errors={[err("description")]} />
             </Field>
           </Section>
 
-          <Section title="Media" description="Photos for the gallery, cards and search results.">
-            <MediaManager items={media} onChange={setMedia} productName={name} />
+          <Section title="Media" required description="Photos for the gallery, cards and search results. Add at least one.">
+            <MediaManager items={media} onChange={setMedia} productName={name} invalid={mediaMissing} />
+            {mediaMissing && <p className="text-sm text-destructive">Add at least one image</p>}
           </Section>
 
           <Section
             title="Variants"
-            description="Each variant has its own SKU and stock. Leave the price empty to use the base price."
+            description="One row for each version shoppers can buy, each with its own SKU. Name a row “Black / 128 GB” for a colour and an option, or just “Black”; with a single row the name is optional. An empty price uses the base price, and an empty stock is 0."
             action={
               <Button
                 type="button"
@@ -277,14 +343,17 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
             {textInput({
               path: "optionLabel",
               label: "Option name",
-              placeholder: "e.g. Storage, Model, Length",
-              hint: "Shown above the option picker on the product page",
+              placeholder: "e.g. Storage",
+              hint: "What shoppers choose besides colour, like Storage, Model or Length. Leave it empty if they only pick a colour.",
             })}
             <div className="space-y-3">
               <div className="hidden grid-cols-[2.25rem_1fr_9rem_6rem_5rem_2rem] gap-2 px-1 text-xs font-medium text-muted-foreground md:grid">
                 <span>Colour</span>
                 <span>Variant</span>
-                <span>SKU</span>
+                <span>
+                  SKU
+                  <Req />
+                </span>
                 <span>Price</span>
                 <span>Stock</span>
                 <span className="sr-only">Remove</span>
@@ -300,7 +369,7 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
                       <span className="absolute inset-0" style={{ background: swatch || "repeating-linear-gradient(45deg, var(--muted), var(--muted) 4px, var(--card) 4px, var(--card) 8px)" }} />
                       <input type="color" className="sr-only" aria-label={`Colour for variant ${i + 1}`} {...form.register(`variants.${i}.colorHex`)} />
                     </label>
-                    <Input placeholder="Variant name" aria-label={`Variant ${i + 1} name`} aria-invalid={!!err(`variants.${i}.name`)} className="h-9" {...form.register(`variants.${i}.name`)} />
+                    <Input placeholder="e.g. Black / 128 GB" aria-label={`Variant ${i + 1} name`} aria-invalid={!!err(`variants.${i}.name`)} className="h-9" {...form.register(`variants.${i}.name`)} />
                     <Button
                       type="button"
                       variant="ghost"
@@ -313,12 +382,12 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
                       <Trash2Icon />
                     </Button>
                     <div className="col-span-3 grid grid-cols-[1fr_6rem_5rem] gap-2 md:col-span-1 md:contents">
-                      <Input placeholder="SKU" aria-label={`Variant ${i + 1} SKU`} aria-invalid={!!err(`variants.${i}.sku`)} className="h-9 font-mono text-xs uppercase" {...form.register(`variants.${i}.sku`, { setValueAs: (v: string) => v.toUpperCase() })} />
+                      <Input placeholder="SAM-A55-01" aria-label={`Variant ${i + 1} SKU`} aria-required aria-invalid={!!err(`variants.${i}.sku`)} className="h-9 font-mono text-xs uppercase" {...form.register(`variants.${i}.sku`, { setValueAs: (v: string) => v.toUpperCase() })} />
                       <Input placeholder="Base" inputMode="decimal" aria-label={`Variant ${i + 1} price`} aria-invalid={!!err(`variants.${i}.price`)} className="h-9 tabular-nums" {...form.register(`variants.${i}.price`)} />
-                      <Input type="number" min={0} aria-label={`Variant ${i + 1} stock`} aria-invalid={!!err(`variants.${i}.stock`)} className="h-9 tabular-nums" {...form.register(`variants.${i}.stock`, { valueAsNumber: true })} />
+                      <Input type="number" min={0} aria-label={`Variant ${i + 1} stock`} aria-invalid={!!err(`variants.${i}.stock`)} className="h-9 tabular-nums" {...form.register(`variants.${i}.stock`, { setValueAs: (v: string | number) => (v === "" ? 0 : Number(v)) })} />
                     </div>
                     {(err(`variants.${i}.name`) || err(`variants.${i}.sku`) || err(`variants.${i}.price`) || err(`variants.${i}.stock`)) && (
-                      <p className="col-span-full text-xs text-destructive">
+                      <p className="col-span-full text-xs text-destructive md:order-last">
                         {[err(`variants.${i}.name`), err(`variants.${i}.sku`), err(`variants.${i}.price`), err(`variants.${i}.stock`)]
                           .filter(Boolean)
                           .map((e) => e!.message)
@@ -338,7 +407,7 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
 
           <Section
             title="Specifications"
-            description="Shown as a table on the product page."
+            description="Optional. Shown as a table on the product page; empty rows are skipped."
             action={
               <Button type="button" variant="outline" size="sm" onClick={() => specs.append({ label: "", value: "" })}>
                 <PlusIcon data-icon="inline-start" />
@@ -348,12 +417,17 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
           >
             <div className="space-y-2">
               {specs.fields.map((field, i) => (
-                <div key={field.id} className="grid grid-cols-[minmax(0,10rem)_1fr_2rem] gap-2">
-                  <Input placeholder="Label" aria-label={`Spec ${i + 1} label`} aria-invalid={!!err(`specs.${i}.label`)} className="h-9" {...form.register(`specs.${i}.label`)} />
-                  <Input placeholder="Value" aria-label={`Spec ${i + 1} value`} aria-invalid={!!err(`specs.${i}.value`)} className="h-9" {...form.register(`specs.${i}.value`)} />
+                <div key={field.id} className="grid grid-cols-[minmax(0,10rem)_1fr_2rem] gap-x-2 gap-y-1">
+                  <Input placeholder="e.g. Display" aria-label={`Spec ${i + 1} label`} aria-invalid={!!err(`specs.${i}.label`)} className="h-9" {...form.register(`specs.${i}.label`)} />
+                  <Input placeholder="e.g. 6.6-inch AMOLED, 120Hz" aria-label={`Spec ${i + 1} value`} aria-invalid={!!err(`specs.${i}.value`)} className="h-9" {...form.register(`specs.${i}.value`)} />
                   <Button type="button" variant="ghost" size="icon" onClick={() => specs.remove(i)} aria-label={`Remove spec ${i + 1}`}>
                     <Trash2Icon />
                   </Button>
+                  {(err(`specs.${i}.label`) || err(`specs.${i}.value`)) && (
+                    <p className="col-span-full text-xs text-destructive">
+                      {(err(`specs.${i}.label`) ?? err(`specs.${i}.value`))!.message}
+                    </p>
+                  )}
                 </div>
               ))}
               {specs.fields.length === 0 && <p className="text-sm text-muted-foreground">No specifications yet.</p>}
@@ -401,21 +475,26 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
             <div className="grid grid-cols-2 gap-3">
               {(["price", "compareAt"] as const).map((path) => (
                 <Field key={path} data-invalid={!!err(path)}>
-                  <FieldLabel htmlFor={path}>{path === "price" ? "Price" : "Compare at"}</FieldLabel>
+                  <FieldLabel htmlFor={path}>
+                    <span>
+                      {path === "price" ? "Price" : "Compare at"}
+                      {path === "price" && <Req />}
+                    </span>
+                  </FieldLabel>
                   <InputGroup className="h-10">
                     <InputGroupAddon>
                       <InputGroupText>$</InputGroupText>
                     </InputGroupAddon>
-                    <InputGroupInput id={path} inputMode="decimal" placeholder={path === "compareAt" ? "Optional" : "0.00"} aria-invalid={!!err(path)} className="tabular-nums" {...form.register(path)} />
+                    <InputGroupInput id={path} inputMode="decimal" placeholder={path === "compareAt" ? "e.g. 499.00" : "e.g. 449.00"} aria-required={path === "price"} aria-invalid={!!err(path)} className="tabular-nums" {...form.register(path)} />
                   </InputGroup>
                 </Field>
               ))}
             </div>
-            <FieldError errors={[err("price"), err("compareAt")]} />
-            <p className="text-xs text-muted-foreground">A compare-at price shows the product as on sale.</p>
+            <FieldError errors={[err("price"), err("compareAt")].filter(Boolean)} />
+            <p className="text-xs text-muted-foreground">Compare at is optional: a higher, crossed-out price that shows the product as on sale.</p>
           </Section>
 
-          <Section title="Category">
+          <Section title="Category" required>
             <Controller
               control={form.control}
               name="categorySlug"
@@ -423,7 +502,7 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
                 <Field data-invalid={!!err("categorySlug")}>
                   <FieldLabel htmlFor="category" className="sr-only">Category</FieldLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="category" className="h-10 w-full" aria-invalid={!!err("categorySlug")}>
+                    <SelectTrigger id="category" className="h-10 w-full" aria-required aria-invalid={!!err("categorySlug")}>
                       <SelectValue placeholder="Pick a category" />
                     </SelectTrigger>
                     <SelectContent className="max-h-80">
@@ -445,7 +524,7 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
             />
           </Section>
 
-          <Section title="Works with" description="Devices this fits. Shoppers can filter by these.">
+          <Section title="Works with" description="Optional. Devices this fits; shoppers can filter by these.">
             <div className="flex gap-2">
               <Input
                 value={deviceDraft}

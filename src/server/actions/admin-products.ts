@@ -8,7 +8,7 @@ import { z } from "zod"
 
 import { db, schema, transaction, type Tx } from "@/db"
 import { getCurrentUser } from "@/lib/auth/session"
-import { mediaInputSchema, productFormSchema, splitVariantName, toCents } from "@/lib/product-schema"
+import { mediaInputSchema, normalizeProduct, productFormSchema, slugify, splitVariantName, toCents } from "@/lib/product-schema"
 import { fail, ok, pgCode, pgConstraint, pgDetail, type ActionResult } from "@/server/actions/result"
 import { CATALOG_TAG } from "@/server/queries/catalog"
 import { deleteImagekitFiles, imagekitConfig, isAllowedMediaUrl } from "@/server/services/imagekit"
@@ -38,6 +38,19 @@ const saveInput = z.object({
   compatibleWith: z.array(z.string().trim().min(1).max(60)).max(40),
 })
 
+/** The first URL slug built from the name that no other product uses: "galaxy-a55", then "galaxy-a55-2"… */
+async function freeSlug(name: string, productId?: string) {
+  const base = slugify(name) || "product"
+  const taken = await db()
+    .select({ id: schema.products.id, slug: schema.products.slug })
+    .from(schema.products)
+    .where(like(schema.products.slug, `${base}%`))
+  const used = new Set(taken.filter((t) => t.id !== productId).map((t) => t.slug))
+  let slug = base
+  for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`
+  return slug
+}
+
 /** Friendly messages for the unique constraints a save can hit. */
 function uniqueViolation(error: unknown): string | null {
   if (pgCode(error) !== "23505") return null
@@ -60,7 +73,8 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
   if (!actorId) return fail(NOT_ALLOWED)
   const parsed = saveInput.safeParse(input)
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the highlighted fields.")
-  const { id, values: v, media, compatibleWith } = parsed.data
+  const { id, media, compatibleWith } = parsed.data
+  const v = normalizeProduct(parsed.data.values)
   if (media.some((m) => !isAllowedMediaUrl(m.url))) return fail("One of the images isn't stored with this shop. Upload it again.")
 
   const [category] = await db()
@@ -70,7 +84,7 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
   if (!category?.parentId) return fail("Pick a category from the list.")
 
   const fields = {
-    slug: v.slug,
+    slug: v.slug || (await freeSlug(v.name, id)),
     name: v.name,
     brand: v.brand,
     categoryId: category.id,

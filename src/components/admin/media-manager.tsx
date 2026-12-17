@@ -93,10 +93,13 @@ export function MediaManager({
   items,
   onChange,
   productName,
+  invalid = false,
 }: {
   items: MediaItem[]
   onChange: Dispatch<SetStateAction<MediaItem[]>>
   productName: string
+  /** Marks the drop zone when a required image is missing. */
+  invalid?: boolean
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -229,6 +232,7 @@ export function MediaManager({
                 className={cn(
                   "flex size-full min-h-28 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-input p-3 text-center text-xs text-muted-foreground transition-colors hover:border-ring hover:bg-muted/60",
                   items.length > 0 && "aspect-square",
+                  invalid && "border-destructive",
                   dragOver && "border-ring bg-muted"
                 )}
               >
