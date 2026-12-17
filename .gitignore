@@ -43,3 +43,7 @@ next-env.d.ts
 # allow committing the env template
 !.env.example
 .neon
+
+# Neon agent skills: local AI-assistant tooling, not part of the app
+.claude/skills/
+skills-lock.json

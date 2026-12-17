@@ -22,11 +22,13 @@ export type SessionUser = {
 /** Neon Auth's session cookie. Without it there is no session, so no network call is needed. */
 const SESSION_COOKIE = "__Secure-neon-auth.session_token"
 
-function adminEmails() {
+/** Admins are the emails listed in ADMIN_EMAILS (comma-separated). */
+export function isAdminEmail(email: string) {
   return (process.env.ADMIN_EMAILS ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
+    .includes(email.toLowerCase())
 }
 
 /**
@@ -42,7 +44,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const user = data?.user
   if (!user) return null
 
-  const role: Role = adminEmails().includes(user.email.toLowerCase()) ? "admin" : "customer"
+  const role: Role = isAdminEmail(user.email) ? "admin" : "customer"
   return {
     id: user.id,
     name: user.name?.trim() || user.email.split("@")[0],

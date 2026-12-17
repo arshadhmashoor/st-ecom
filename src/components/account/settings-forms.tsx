@@ -1,6 +1,7 @@
 "use client"
 
-import { Trash2Icon } from "lucide-react"
+import { LayoutDashboardIcon, ShieldIcon, Trash2Icon } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { toast } from "sonner"
@@ -74,7 +75,19 @@ function SaveButton({ saving, children = "Save changes" }: { saving: boolean; ch
   )
 }
 
-export function SettingsForms({ user, address }: { user: { name: string; email: string }; address: Address }) {
+export function SettingsForms({
+  user,
+  isAdmin,
+  hasPassword,
+  address,
+}: {
+  user: { name: string; email: string }
+  /** Admins manage the store, so they don't get the account deletion request. */
+  isAdmin: boolean
+  /** False for accounts that only sign in with Google: there is no password to change. */
+  hasPassword: boolean
+  address: Address
+}) {
   const router = useRouter()
   const profile = useAction(async (data) => {
     const name = String(data.get("name") ?? "").trim()
@@ -113,16 +126,25 @@ export function SettingsForms({ user, address }: { user: { name: string; email: 
         </form>
       </Card>
 
-      <Card title="Password" description="Use at least 8 characters. You'll stay signed in on this device.">
-        <form className="space-y-4" onSubmit={pwd.onSubmit}>
-          <Field id="current-password" name="current-password" label="Current password" type="password" autoComplete="current-password" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="new-password" name="new-password" label="New password" type="password" autoComplete="new-password" />
-            <Field id="confirm-password" name="confirm-password" label="Confirm new password" type="password" autoComplete="new-password" />
-          </div>
-          <SaveButton saving={pwd.saving}>Change password</SaveButton>
-        </form>
-      </Card>
+      {hasPassword ? (
+        <Card title="Password" description="Use at least 8 characters. You'll stay signed in on this device.">
+          <form className="space-y-4" onSubmit={pwd.onSubmit}>
+            <Field id="current-password" name="current-password" label="Current password" type="password" autoComplete="current-password" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="new-password" name="new-password" label="New password" type="password" autoComplete="new-password" />
+              <Field id="confirm-password" name="confirm-password" label="Confirm new password" type="password" autoComplete="new-password" />
+            </div>
+            <SaveButton saving={pwd.saving}>Change password</SaveButton>
+          </form>
+        </Card>
+      ) : (
+        <Card title="Password" description="How you sign in to this account.">
+          <p className="text-sm text-muted-foreground">
+            You sign in with Google, so there&apos;s no password to manage here. Your Google account&apos;s security settings
+            apply instead.
+          </p>
+        </Card>
+      )}
 
       <Card title="Shipping address" description="Used as the default at checkout. We ship within the US.">
         <form className="space-y-4" onSubmit={addr.onSubmit}>
@@ -163,21 +185,42 @@ export function SettingsForms({ user, address }: { user: { name: string; email: 
         </ul>
       </Card>
 
-      <section className="flex flex-col gap-4 rounded-3xl border border-destructive/30 bg-destructive/5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
-        <div className="space-y-1">
-          <h2 className="text-xl">Delete account</h2>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Email us from your sign-in address and we&apos;ll delete your account and profile within 7 days. Past orders are
-            kept without your name for our records.
-          </p>
-        </div>
-        <Button variant="destructive" asChild>
-          <a href={`mailto:hello@example.com?subject=${encodeURIComponent("Delete my account")}&body=${encodeURIComponent(`Please delete the account for ${user.email}.`)}`}>
-            <Trash2Icon data-icon="inline-start" />
-            Request deletion
-          </a>
-        </Button>
-      </section>
+      {isAdmin ? (
+        <section className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-xl">
+              <ShieldIcon className="size-4.5 text-brand" aria-hidden />
+              Store admin
+            </h2>
+            <p className="max-w-md text-sm text-muted-foreground">
+              This account runs the store, so it can&apos;t be deleted from here. Admin access comes from the ADMIN_EMAILS
+              setting.
+            </p>
+          </div>
+          <Button variant="outline" asChild>
+            <Link href="/admin">
+              <LayoutDashboardIcon data-icon="inline-start" />
+              Open dashboard
+            </Link>
+          </Button>
+        </section>
+      ) : (
+        <section className="flex flex-col gap-4 rounded-3xl border border-destructive/30 bg-destructive/5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+          <div className="space-y-1">
+            <h2 className="text-xl">Delete account</h2>
+            <p className="max-w-md text-sm text-muted-foreground">
+              Email us from your sign-in address and we&apos;ll delete your account and profile within 7 days. Past orders
+              are kept without your name for our records.
+            </p>
+          </div>
+          <Button variant="destructive" asChild>
+            <a href={`mailto:hello@example.com?subject=${encodeURIComponent("Delete my account")}&body=${encodeURIComponent(`Please delete the account for ${user.email}.`)}`}>
+              <Trash2Icon data-icon="inline-start" />
+              Request deletion
+            </a>
+          </Button>
+        </section>
+      )}
     </div>
   )
 }

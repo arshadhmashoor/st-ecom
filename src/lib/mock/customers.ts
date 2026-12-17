@@ -28,12 +28,12 @@ const places = [
 ]
 const streets = ["Maple Ave", "Oak Street", "Harbor Way", "Cedar Lane", "Park Place", "Willow Drive", "Lake Road", "Elm Court"]
 
-/** The signed-in demo account. It has the admin role so the dashboard can be previewed. */
+/** The sample customer whose order history every signed-in account sees until checkout is connected. */
 export const demoUser: Customer = {
   id: "u-demo",
   name: "Amara Perera",
   email: "amara.perera@example.com",
-  role: "admin",
+  role: "customer",
   createdAt: daysAgo(120),
   city: "Jersey City",
   state: "NJ",
