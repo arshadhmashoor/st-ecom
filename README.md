@@ -20,6 +20,7 @@ Ceylon Royal Mobile is a premium, responsive online store for smartphones and mo
 ## Features (roadmap)
 
 - [x] Design system (royal black & gold), responsive layout, 8-department category tree
+- [x] Landing page: lifestyle hero, department tiles, best sellers and new arrivals, editorial banners, newsletter (sample data for now)
 - [ ] Product catalog with search, filters, sorting and pagination
 - [ ] Product pages with image galleries, video showcases and color and model/storage variants, plus spec sheets
 - [ ] Guest + account carts (merged on sign-in) and wishlist
@@ -39,3 +40,7 @@ npm run dev
 ```
 
 See `.env.example` for every variable and where to find it.
+
+## Credits
+
+Landing page photos are from [Unsplash](https://unsplash.com) under the Unsplash License. Photographers are credited in [`public/images/home/CREDITS.md`](public/images/home/CREDITS.md). The Ceylon Royal Mobile logo belongs to the store owner.

@@ -11,7 +11,12 @@ import "./globals.css"
 
 const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] })
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] })
-const fraunces = Fraunces({ variable: "--font-serif", subsets: ["latin"], axes: ["opsz"] })
+const fraunces = Fraunces({
+  variable: "--font-serif",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  axes: ["opsz"],
+})
 // Roman capitals for the gold wordmark, matching the brand logo.
 const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"] })
 

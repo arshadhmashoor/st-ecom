@@ -17,9 +17,9 @@ const columns = [
 // `dark` applies the royal-black + gold brand tokens from globals.css (the site itself is light-only).
 export function SiteFooter() {
   return (
-    <footer className="dark mt-24 border-t border-brand/25 bg-background text-foreground">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
-        <div className="space-y-4">
+    <footer className="dark border-t border-brand/25 bg-background text-foreground">
+      <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-4 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
+        <div className="col-span-2 space-y-4 md:col-span-4 lg:col-span-1">
           <Logo />
           <p className="max-w-xs text-sm text-muted-foreground">{siteConfig.tagline}.</p>
           <p className="text-xs text-muted-foreground">

@@ -22,7 +22,7 @@ This started as a greenfield build. A planning interview settled the scope below
 - **Phones & Tablets:** smartphones, tablets, feature phones, stylus pens.
 - **Audio:** wireless earbuds (AirPods-style), headphones, headsets, wired earphones, Bluetooth speakers, woofers and subwoofers, microphones.
 - **Charging & Power:** wall chargers, wireless chargers, car chargers, cables and adapters, power banks.
-- **Cases & Protection:** phone cases and covers, tempered glass, camera lens protectors, tablet cases, cleaning and care kits.
+- **Cases & Protection:** phone cases and covers, tempered glass, camera lens protectors, tablet cases, tech pouches, cleaning and care kits.
 - **Computer & Gaming:** keyboards, mice and mouse pads, webcams, USB hubs and docks, mobile gaming (controllers, triggers, cooling fans).
 - **Wearables:** smartwatches, fitness bands, watch straps and chargers, smart trackers.
 - **Storage:** memory cards, USB flash drives, portable SSDs, card readers and OTG adapters.
@@ -174,7 +174,7 @@ This started as a greenfield build. A planning interview settled the scope below
 
 - **Minimal luxe:** neutral palette, editorial serif display font with a sans body font, large imagery, generous whitespace. Light theme only (dark mode dropped 2026-12-09; the `.dark` tokens now style the royal-black brand surfaces).
 - **Brand (Ceylon Royal Mobile):** gold lettering on royal black, taken from the logo.
-  - The header, home hero, footer and mobile menu are royal black (`#0e0d0b`) with metallic gold. Product and content areas stay on light ivory.
+  - The header, footer and mobile menu are royal black (`#0e0d0b`) with metallic gold. Everything between them follows the home page reference: warm ivory, cream and beige surfaces with antique-gold accents, and royal-black primary buttons.
   - The lockup is the logo's crown and CR monogram beside "CEYLON ROYAL" over a ruled "MOBILE", set in Cinzel (Roman capitals). Below 400px wide, only the name is shown. Headings use Fraunces; body text uses Geist.
   - On light backgrounds, gold text uses a deeper antique gold (`--brand`) so it passes WCAG AA.
   - Logo files: `public/brand/logo.png` (the original), `public/brand/monogram.png` (the crown and monogram cut out on transparent), plus `src/app/icon.png`, `apple-icon.png` and `favicon.ico` (tab and home-screen icons) and `opengraph-image.jpg` (the link preview on LinkedIn, WhatsApp and so on).
@@ -182,6 +182,8 @@ This started as a greenfield build. A planning interview settled the scope below
   - Imagery style: natural-light lifestyle photos of accessories (stands, wireless chargers, earbuds, headphones, watches) on wooden desks and in calm interiors.
   - Section rhythm: a wide hero image, a row of circular department thumbnails, two feature banners, a 4-up product row, a wide split image, a 3-up row, then a photo strip.
   - The brand surfaces (header, footer) stay royal black and gold.
+  - **Built (2026-12-17):** the landing page, from top to bottom: lifestyle hero with stats, perks strip, department circles, two feature banners, best sellers, a "why us" story, shop-by-moment cards, new arrivals, a desk-setup banner, a community gallery and a newsletter band. Sections live in `src/components/home/`; the fake data is in `src/lib/mock/catalog.ts`.
+  - Landing images are free-license photos from Unsplash, resized to at most 1024px and stored as WebP in `public/images/home/` (photographer credits in `public/images/home/CREDITS.md`). Vercel's image optimizer is off (`images.unoptimized`); catalog images move to ImageKit in Milestone 2.
 - **Responsive:** mobile-first and fully responsive. The admin area is desktop-first but usable on a tablet.
 - **States:** every data view gets a skeleton `loading.tsx`, an `error.tsx` boundary, and a designed empty state (empty cart, no results, no orders, empty chat with suggestion chips).
 - **shadcn components:** Sheet (cart drawer, mobile nav, chat), Dialog, Table (admin, built on TanStack Table), Form (react-hook-form + zod), Sonner toasts, Charts (admin analytics).
@@ -223,12 +225,12 @@ Create free accounts and keys. I'll provide a checklist and `.env.example`.
    - the Neon serverless driver with a Pool, for transactions;
    - raw SQL migrations for `pg_trgm`, the generated tsvector and the GIN indexes.
 6. Seed script `src/db/seed`:
-   - the 8 departments and 40 subcategories from `src/config/categories.ts`;
+   - the 8 departments and 41 subcategories from `src/config/categories.ts`;
    - about 60 products across them, with variants (color plus model, storage, length or wattage), spec sheets and compatibility lists;
    - product photos and short clips of phones and accessories from free-license sources (Unsplash/Pexels, credited in the README), uploaded to ImageKit by URL;
    - about 90 days of demo orders so the analytics have data.
 7. Catalog:
-   - Home sections, following the reference in §4.
+   - Home sections: the layout is built (§4); swap the mock data in `src/lib/mock/catalog.ts` for database queries.
    - `/shop` and department/subcategory pages with a filter sidebar (a Sheet on mobile), URL state (`nuqs`) and pagination.
    - A desktop mega-nav showing each department's subcategories.
    - Search: `websearch_to_tsquery` with `ts_rank`, falling back to trigram matching for typos.
@@ -363,7 +365,7 @@ src/
 - **Analytics data:** the dashboard uses seeded demo orders, clearly marked as demo data.
 - **Rate limiting:** no general rate limiting (there's no free Redis). Better Auth's built-in auth rate limits apply, and order lookup requires both the email and the order number.
 - **Videos:** capped at 50 MB, and admin-only, to fit ImageKit's 3 GB storage and 500 video units a month.
-- **Media sources:** seed photos and videos come from free-license sources, credited in the README.
+- **Media sources:** seed photos and videos come from free-license sources, credited in the README. Landing page photos are from Unsplash (credits in `public/images/home/CREDITS.md`); no paid image API.
 - **Next.js caching:** Next 16.5 is used with its default caching model plus tag/path revalidation. Cache Components is adopted only if it causes no friction.
 - **Account deletion:** deletes the auth user and the profile. Orders are kept with `userId` set to null.
 
