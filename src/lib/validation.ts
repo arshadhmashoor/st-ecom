@@ -2,10 +2,11 @@ import { z } from "zod"
 
 /** Shared by forms and server actions: the server never trusts the client's checks. */
 
-export const US_STATES = [
-  "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA",
-  "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR",
-  "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+/** Sri Lanka's 25 districts. An address keeps its district in the `state` field. */
+export const DISTRICTS = [
+  "Ampara", "Anuradhapura", "Badulla", "Batticaloa", "Colombo", "Galle", "Gampaha", "Hambantota", "Jaffna",
+  "Kalutara", "Kandy", "Kegalle", "Kilinochchi", "Kurunegala", "Mannar", "Matale", "Matara", "Monaragala",
+  "Mullaitivu", "Nuwara Eliya", "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya",
 ] as const
 
 export const addressSchema = z.object({
@@ -17,17 +18,17 @@ export const addressSchema = z.object({
     .max(120)
     .optional()
     .transform((v) => v || undefined),
-  city: z.string().trim().min(2, "Enter a city.").max(60),
+  city: z.string().trim().min(2, "Enter a city or town.").max(60),
+  /** The district, e.g. "Colombo". */
   state: z
     .string()
     .trim()
-    .toUpperCase()
-    .refine((s) => (US_STATES as readonly string[]).includes(s), "Use a two-letter US state, like NY."),
+    .refine((s) => (DISTRICTS as readonly string[]).includes(s), "Choose your district."),
   postalCode: z
     .string()
     .trim()
-    .regex(/^\d{5}(-\d{4})?$/, "Use a 5-digit ZIP code."),
-  country: z.literal("US").default("US"),
+    .regex(/^\d{5}$/, "Use the 5-digit postal code (e.g. 00300)."),
+  country: z.literal("LK").default("LK"),
 })
 
 export type AddressInput = z.input<typeof addressSchema>

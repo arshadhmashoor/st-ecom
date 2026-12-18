@@ -26,12 +26,13 @@ export type FilterPanelProps = {
   onNavigate?: () => void
 }
 
+/** In rupees, matching the minPrice/maxPrice URL filters. */
 const priceRanges = [
-  { label: "Under $25", min: undefined, max: 25 },
-  { label: "$25 – $50", min: 25, max: 50 },
-  { label: "$50 – $100", min: 50, max: 100 },
-  { label: "$100 – $300", min: 100, max: 300 },
-  { label: "$300 & up", min: 300, max: undefined },
+  { label: "Under Rs. 10,000", min: undefined, max: 10_000 },
+  { label: "Rs. 10,000 – 25,000", min: 10_000, max: 25_000 },
+  { label: "Rs. 25,000 – 50,000", min: 25_000, max: 50_000 },
+  { label: "Rs. 50,000 – 150,000", min: 50_000, max: 150_000 },
+  { label: "Rs. 150,000 & up", min: 150_000, max: undefined },
 ]
 
 export function FilterPanel({ basePath, filters, facets, priceBounds, extra, onNavigate }: FilterPanelProps) {
@@ -141,11 +142,11 @@ export function FilterPanel({ basePath, filters, facets, priceBounds, extra, onN
               }}
             >
               <div className="grid flex-1 gap-1">
-                <Label htmlFor={`${basePath}-min`} className="text-xs text-muted-foreground">Min ($)</Label>
+                <Label htmlFor={`${basePath}-min`} className="text-xs text-muted-foreground">Min (Rs.)</Label>
                 <Input id={`${basePath}-min`} inputMode="numeric" placeholder={String(priceBounds.min)} value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ""))} />
               </div>
               <div className="grid flex-1 gap-1">
-                <Label htmlFor={`${basePath}-max`} className="text-xs text-muted-foreground">Max ($)</Label>
+                <Label htmlFor={`${basePath}-max`} className="text-xs text-muted-foreground">Max (Rs.)</Label>
                 <Input id={`${basePath}-max`} inputMode="numeric" placeholder={String(priceBounds.max)} value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ""))} />
               </div>
               <Button type="submit" variant="outline">Go</Button>

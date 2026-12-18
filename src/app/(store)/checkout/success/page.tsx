@@ -1,8 +1,9 @@
-import { CheckIcon, MailIcon, ReceiptTextIcon } from "lucide-react"
+import { CheckIcon, ClockIcon, MailIcon, ReceiptTextIcon } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
 
+import { ClearCart } from "@/components/checkout/clear-cart"
 import { AddressBlock, OrderItems, OrderTotals } from "@/components/orders/order-parts"
 import { Button } from "@/components/ui/button"
 import { getCurrentUser } from "@/lib/auth/session"
@@ -55,25 +56,44 @@ async function Receipt({ searchParams }: Pick<PageProps<"/checkout/success">, "s
     ? `/account/orders/${order.orderNumber}`
     : `/orders/${order.orderNumber}?token=${encodeURIComponent(token as string)}`
 
+  // The return link from Stripe only lands here once the payment went through; an old or shared link may not.
+  const paid = !!order.paidAt
   return (
     <div className="mx-auto max-w-2xl space-y-8 py-4">
+      {paid && <ClearCart />}
       <div className="space-y-4 text-center">
-        <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-          <CheckIcon className="size-8" strokeWidth={2.5} />
+        <span
+          className={
+            paid
+              ? "mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"
+              : "mx-auto flex size-16 items-center justify-center rounded-full bg-amber-100 text-amber-800"
+          }
+        >
+          {paid ? <CheckIcon className="size-8" strokeWidth={2.5} /> : <ClockIcon className="size-8" />}
         </span>
-        <p className="text-xs font-medium tracking-[0.25em] text-brand uppercase">Order confirmed</p>
+        <p className="text-xs font-medium tracking-[0.25em] text-brand uppercase">
+          {paid ? "Order confirmed" : order.status === "cancelled" ? "Order cancelled" : "Awaiting payment"}
+        </p>
         <h1 className="text-4xl text-balance sm:text-5xl">Thank you, {order.customerName.split(" ")[0]}</h1>
         <p className="text-muted-foreground">
-          Order <strong className="text-foreground">{order.orderNumber}</strong> was placed on {formatDate(order.createdAt)}{" "}
-          and paid with a test payment.
+          Order <strong className="text-foreground">{order.orderNumber}</strong> was placed on {formatDate(order.createdAt)}
+          {paid
+            ? order.stripePaymentIntentId
+              ? " and paid by card through Stripe (test mode)."
+              : " and paid with a simulated test payment."
+            : order.status === "cancelled"
+              ? ". It was cancelled before payment, so nothing was charged."
+              : ". We haven't received its payment yet."}
         </p>
-        <p className="mx-auto flex max-w-md items-start justify-center gap-2 rounded-xl bg-secondary/70 px-4 py-3 text-left text-sm">
-          <MailIcon className="mt-0.5 size-4 shrink-0 text-brand" />
-          <span>
-            Your confirmation for {order.email} is saved with the order. This demo store records emails on the order page
-            instead of delivering them.
-          </span>
-        </p>
+        {paid && (
+          <p className="mx-auto flex max-w-md items-start justify-center gap-2 rounded-xl bg-secondary/70 px-4 py-3 text-left text-sm">
+            <MailIcon className="mt-0.5 size-4 shrink-0 text-brand" />
+            <span>
+              Your confirmation for {order.email} is saved with the order. In this demo store, emails are delivered only to
+              the store owner&apos;s inbox.
+            </span>
+          </p>
+        )}
       </div>
 
       <section className="space-y-4 rounded-3xl border border-border bg-card p-6">

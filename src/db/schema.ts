@@ -162,7 +162,7 @@ export const orders = pgTable(
     taxCents: integer("tax_cents").notNull(),
     totalCents: integer("total_cents").notNull(),
     refundedCents: integer("refunded_cents").notNull().default(0),
-    currency: text("currency").notNull().default("usd"),
+    currency: text("currency").notNull().default("lkr"),
     shippingMethod: shippingMethod("shipping_method").notNull(),
     shippingAddress: jsonb("shipping_address").$type<Address>(),
     carrier: text("carrier"),

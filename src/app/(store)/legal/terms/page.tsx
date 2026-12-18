@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 
 import { LegalPage } from "@/components/store/legal-page"
+import { siteConfig } from "@/config/site"
+import { shippingSummary } from "@/lib/shipping-copy"
 
 export const metadata: Metadata = { title: "Terms of service" }
 
@@ -8,14 +10,14 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of service"
-      updated="December 17, 2026"
+      updated="December 18, 2026"
       sections={[
         {
           id: "orders",
           title: "Orders and pricing",
           body: (
             <>
-              <p>Prices are shown in US dollars. We confirm the final price, including shipping and any tax, before you pay.</p>
+              <p>Prices are shown in Sri Lankan rupees (LKR). We confirm the final price, including delivery and any tax, before you pay.</p>
               <p>
                 An order is accepted when payment succeeds. If an item sells out while you check out, we&apos;ll refund it
                 in full and let you know by email.
@@ -29,8 +31,7 @@ export default function TermsPage() {
           body: (
             <>
               <p>
-                We ship to addresses in the United States. Standard shipping costs $5.99 and takes 3–6 business days;
-                it&apos;s free on orders over $100. Express costs $14.99 and takes 1–2 business days.
+                We deliver to addresses anywhere in {siteConfig.country.name}. {shippingSummary}
               </p>
               <p>
                 You can return any item within 30 days of delivery for a full refund. Items should be unused and in

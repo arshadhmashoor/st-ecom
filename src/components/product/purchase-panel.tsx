@@ -10,6 +10,7 @@ import { Price } from "@/components/store/price"
 import { WishlistButton } from "@/components/store/product-actions"
 import { Button } from "@/components/ui/button"
 import { addToCart, MAX_PER_LINE, openCartSheet } from "@/lib/client/cart"
+import { formatPrice } from "@/lib/money"
 import { LOW_STOCK_THRESHOLD, productColors, productOptions, variantPrice } from "@/lib/product"
 import type { Product } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -131,7 +132,7 @@ export function PurchasePanel({ product }: { product: Product }) {
                 >
                   {o}
                   {v?.priceCents && v.priceCents !== product.basePriceCents && option !== o && (
-                    <span className="sr-only"> ({(v.priceCents / 100).toFixed(2)} dollars)</span>
+                    <span className="sr-only"> ({formatPrice(v.priceCents)})</span>
                   )}
                 </button>
               )

@@ -39,7 +39,7 @@ export function TaxSettingsForm({ initial }: { initial: TaxSettings & { updatedA
             ? `The rate can be at most ${MAX_TAX_BPS / 100}%.`
             : ""
   const changed = enabled !== saved.enabled || (enabled && bps !== saved.rateBps)
-  const example = orderTotals(10_000, "express", { enabled: true, rateBps: bps })
+  const example = orderTotals(5_000_000, "express", { enabled: true, rateBps: bps })
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -92,7 +92,7 @@ export function TaxSettingsForm({ initial }: { initial: TaxSettings & { updatedA
             <InputGroupInput
               id="tax-rate"
               inputMode="decimal"
-              placeholder="e.g. 7.5"
+              placeholder="e.g. 18"
               value={rate}
               disabled={!enabled}
               aria-invalid={!!error}
@@ -109,7 +109,7 @@ export function TaxSettingsForm({ initial }: { initial: TaxSettings & { updatedA
             <FieldError>{error}</FieldError>
           ) : enabled ? (
             <FieldDescription>
-              Example: a {formatPrice(10_000)} order with {formatPrice(example.shippingCents)} express shipping pays{" "}
+              Example: a {formatPrice(5_000_000)} order with {formatPrice(example.shippingCents)} express shipping pays{" "}
               {formatPrice(example.taxCents)} tax, {formatPrice(example.totalCents)} in total.
             </FieldDescription>
           ) : (

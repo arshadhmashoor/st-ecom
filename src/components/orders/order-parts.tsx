@@ -157,12 +157,14 @@ export function AddressBlock({ address }: { address: Address }) {
         </>
       )}
       <br />
-      {address.city}, {address.state} {address.postalCode}
+      {address.city} {address.postalCode}
       <br />
-      United States
+      {address.state} District, {countryNames[address.country] ?? address.country}
     </address>
   )
 }
+
+const countryNames: Record<string, string> = { LK: "Sri Lanka", US: "United States" }
 
 export function TrackingCard({ order }: { order: Order }) {
   if (!order.trackingNumber) return null
@@ -181,14 +183,18 @@ export function TrackingCard({ order }: { order: Order }) {
           </p>
         </div>
       </div>
-      <a
-        href={order.trackingUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1.5 text-sm font-medium hover:text-brand"
-      >
-        Track package <ExternalLinkIcon className="size-3.5" />
-      </a>
+      {order.trackingUrl ? (
+        <a
+          href={order.trackingUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm font-medium hover:text-brand"
+        >
+          Track package <ExternalLinkIcon className="size-3.5" />
+        </a>
+      ) : (
+        <p className="text-xs text-muted-foreground">Track it with {order.carrier} using this number.</p>
+      )}
     </div>
   )
 }
@@ -223,7 +229,9 @@ export function OrderDetail({ order }: { order: Order }) {
         )}
         <section className="rounded-2xl border border-border bg-card p-5 text-sm sm:p-6">
           <h2 className="mb-3 font-sans text-sm font-semibold tracking-[0.18em] uppercase">Payment</h2>
-          <p className="text-muted-foreground">Visa ending 4242 (Stripe test mode)</p>
+          <p className="text-muted-foreground">
+            {order.stripePaymentIntentId ? "Card payment through Stripe (test mode)" : "Simulated test payment (no card)"}
+          </p>
           <p className="mt-1 text-muted-foreground">Paid {order.paidAt ? formatDate(order.paidAt) : "—"}</p>
         </section>
       </aside>

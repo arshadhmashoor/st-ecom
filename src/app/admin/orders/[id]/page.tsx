@@ -7,8 +7,15 @@ import { Suspense } from "react"
 import { OrderManager } from "@/components/admin/order-manager"
 import { AddressBlock, OrderItems, OrderStatusBadge, OrderTimeline, OrderTotals, TrackingCard } from "@/components/orders/order-parts"
 import { Button } from "@/components/ui/button"
+import { siteConfig } from "@/config/site"
 import { formatDate, formatDateTime } from "@/lib/format"
 import { getCustomerHistory, getOrderById, getOrderEmails } from "@/server/queries/orders"
+
+/** "Standard, 2–5 business days", from the store's shipping settings. */
+function deliveryLabel(method: string) {
+  const o = siteConfig.shipping.options.find((x) => x.id === method) ?? siteConfig.shipping.options[0]
+  return `${o.label}, ${o.minDays}–${o.maxDays} business days`
+}
 
 export const metadata: Metadata = { title: "Order" }
 
@@ -108,6 +115,8 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
               totalCents: order.totalCents,
               refundedCents: order.refundedCents,
               email: order.email,
+              paidAt: order.paidAt,
+              stripePaymentIntentId: order.stripePaymentIntentId,
             }}
           />
           <Section title="Customer">
@@ -127,7 +136,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[id]">, "par
               <p className="text-sm text-muted-foreground">No address on this order.</p>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
-              {order.shippingMethod === "express" ? "Express, 1–2 business days" : "Standard, 3–5 business days"}
+              {deliveryLabel(order.shippingMethod)}
             </p>
           </Section>
         </aside>

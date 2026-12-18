@@ -58,6 +58,7 @@ export function toOrder(row: OrderRow): Order {
     trackingNumber: row.trackingNumber ?? undefined,
     trackingUrl: row.trackingUrl ?? undefined,
     accessToken: row.accessToken,
+    stripePaymentIntentId: row.stripePaymentIntentId ?? undefined,
     createdAt: row.createdAt.toISOString(),
     paidAt: iso(row.paidAt),
     shippedAt: iso(row.shippedAt),
@@ -222,7 +223,7 @@ export async function listCustomers(): Promise<CustomerRow[]> {
       firstOrderAt: sql<string>`min(${schema.orders.createdAt})`,
       lastOrderAt: sql<string | null>`max(${schema.orders.createdAt}) filter (where ${paid})`,
       orderCount: sql<number>`(count(*) filter (where ${paid}))::int`,
-      totalSpentCents: sql<number>`coalesce(sum(${schema.orders.totalCents} - ${schema.orders.refundedCents}) filter (where ${paid}), 0)::int`,
+      totalSpentCents: sql<number>`coalesce(sum(${schema.orders.totalCents} - ${schema.orders.refundedCents}) filter (where ${paid}), 0)::float8`,
     })
     .from(schema.orders)
     .where(isNull(schema.orders.userId))
@@ -253,7 +254,7 @@ export async function getCustomerHistory(order: Pick<Order, "customerId" | "emai
   const [row] = await db()
     .select({
       orderCount: sql<number>`(count(*) filter (where ${inArray(schema.orders.status, PAID_STATUSES)}))::int`,
-      totalSpentCents: sql<number>`coalesce(sum(${schema.orders.totalCents} - ${schema.orders.refundedCents}) filter (where ${inArray(schema.orders.status, PAID_STATUSES)}), 0)::int`,
+      totalSpentCents: sql<number>`coalesce(sum(${schema.orders.totalCents} - ${schema.orders.refundedCents}) filter (where ${inArray(schema.orders.status, PAID_STATUSES)}), 0)::float8`,
       firstOrderAt: sql<string>`min(${schema.orders.createdAt})`,
     })
     .from(schema.orders)

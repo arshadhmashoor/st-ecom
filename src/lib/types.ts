@@ -153,6 +153,8 @@ export type Order = {
   trackingNumber?: string
   trackingUrl?: string
   accessToken: string
+  /** Set when the order was paid by card through Stripe; absent for a simulated test payment. */
+  stripePaymentIntentId?: string
   createdAt: string
   paidAt?: string
   shippedAt?: string

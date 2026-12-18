@@ -1,16 +1,20 @@
 "use server"
 
-import { eq, sql } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { refresh, updateTag } from "next/cache"
+import type Stripe from "stripe"
 import { z } from "zod"
 
 import { schema, transaction, type Tx } from "@/db"
 import { getCurrentUser } from "@/lib/auth/session"
+import { CARRIERS } from "@/lib/carriers"
 import { formatPrice } from "@/lib/money"
 import { allowedTransitions, canRefund, orderStatusLabel } from "@/lib/orders"
 import { done, fail, type ActionResult } from "@/server/actions/result"
 import { CATALOG_TAG } from "@/server/queries/catalog"
 import { deliverEmails, orderEmails, recordOrderEmail } from "@/server/services/emails"
+import { restockItems } from "@/server/services/orders"
+import { stripe } from "@/server/services/stripe"
 
 /** Every admin action checks the role itself: being on an admin page proves nothing. */
 async function adminId(): Promise<string | null> {
@@ -19,40 +23,67 @@ async function adminId(): Promise<string | null> {
 }
 const NOT_ALLOWED = "Only store admins can do that. Sign in again with an admin account."
 
-const trackingUrl: Record<string, (n: string) => string> = {
-  UPS: (n) => `https://www.ups.com/track?tracknum=${n}`,
-  USPS: (n) => `https://tools.usps.com/go/TrackConfirmAction?tLabels=${n}`,
-  FedEx: (n) => `https://www.fedex.com/fedextrack/?trknbr=${n}`,
-}
-
 /** Locks the order row for the rest of the transaction, so two admins can't race on it. */
 async function lockOrder(tx: Tx, orderId: string) {
   const [order] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).for("update")
   return order
 }
 
-/** Puts an order's items back in stock and logs each change. Returns whether anything was restocked. */
-async function restockItems(tx: Tx, orderId: string, actorId: string, reason: "release" | "refund_restock") {
-  const items = await tx
-    .select({ variantId: schema.orderItems.variantId, quantity: schema.orderItems.quantity })
-    .from(schema.orderItems)
-    .where(eq(schema.orderItems.orderId, orderId))
-  const live = items.filter((i): i is { variantId: string; quantity: number } => !!i.variantId)
-  for (const i of live) {
-    await tx
-      .update(schema.productVariants)
-      .set({ stock: sql`${schema.productVariants.stock} + ${i.quantity}` })
-      .where(eq(schema.productVariants.id, i.variantId))
-    await tx.insert(schema.inventoryAdjustments).values({ variantId: i.variantId, delta: i.quantity, reason, orderId, actorId })
+/**
+ * Refunds a card payment through Stripe (test mode) before the refund is recorded. Orders paid with
+ * the simulated test payment have no card payment, so they're only recorded. Returns an error to
+ * show, or null. The idempotency key makes a retry of the same refund return Stripe's first answer
+ * instead of refunding twice.
+ */
+async function refundCardPayment(
+  order: typeof schema.orders.$inferSelect,
+  amountCents: number,
+  reason: Stripe.RefundCreateParams.Reason
+): Promise<string | null> {
+  if (!order.stripePaymentIntentId || amountCents <= 0) return null
+  const client = stripe()
+  if (!client) return "Stripe isn't connected, so this card payment can't be refunded from here."
+  try {
+    // Orders paid before the store switched to rupees were charged in US dollars; refunding them in
+    // rupee cents would ask Stripe for the wrong amount, so those go through the Stripe dashboard.
+    const intent = await client.paymentIntents.retrieve(order.stripePaymentIntentId)
+    if (intent.currency !== order.currency) {
+      return `This order was charged in ${intent.currency.toUpperCase()}, so refund it from the Stripe dashboard instead.`
+    }
+    await client.refunds.create(
+      {
+        payment_intent: order.stripePaymentIntentId,
+        amount: amountCents,
+        reason,
+        metadata: { orderId: order.id, orderNumber: order.orderNumber },
+      },
+      { idempotencyKey: `refund-${order.id}-${order.refundedCents}-${amountCents}` }
+    )
+    return null
+  } catch (error) {
+    return `Stripe didn't make the refund: ${error instanceof Error ? error.message : "unknown error"}`
   }
-  return live.length > 0
+}
+
+/** Closes an unpaid order's Stripe payment page so it can't be paid after the order is cancelled. */
+async function closePaymentPage(sessionId: string): Promise<string | null> {
+  const client = stripe()
+  if (!client) return "Stripe isn't connected, so this order's payment page can't be closed from here."
+  try {
+    const session = await client.checkout.sessions.retrieve(sessionId)
+    if (session.status === "complete") return "The customer has just paid for this order. Reload the page to see it."
+    if (session.status === "open") await client.checkout.sessions.expire(sessionId)
+    return null
+  } catch (error) {
+    return `Stripe didn't close the payment page: ${error instanceof Error ? error.message : "unknown error"}`
+  }
 }
 
 const statusInput = z.discriminatedUnion("status", [
   z.object({
     orderId: z.uuid(),
     status: z.literal("shipped"),
-    carrier: z.enum(["UPS", "USPS", "FedEx"]),
+    carrier: z.enum(CARRIERS),
     trackingNumber: z
       .string()
       .trim()
@@ -97,7 +128,8 @@ export async function updateOrderStatus(input: unknown): Promise<ActionResult> {
           status: "shipped",
           carrier: data.carrier,
           trackingNumber: data.trackingNumber,
-          trackingUrl: trackingUrl[data.carrier](data.trackingNumber),
+          // Sri Lankan couriers have no deep link to a parcel; the number is enough to track it with them.
+          trackingUrl: null,
           shippedAt: now,
           updatedAt: now,
         })
@@ -109,8 +141,14 @@ export async function updateOrderStatus(input: unknown): Promise<ActionResult> {
       note ||= "Delivered"
       emailId = await recordOrderEmail(tx, order, orderEmails.delivered(order))
     } else if (data.status === "cancelled") {
+      if (order.status === "pending" && order.stripeCheckoutSessionId) {
+        const closeError = await closePaymentPage(order.stripeCheckoutSessionId)
+        if (closeError) return fail(closeError)
+      }
       const wasPaid = order.paidAt !== null
       const refund = wasPaid ? order.totalCents - order.refundedCents : 0
+      const refundError = await refundCardPayment(order, refund, "requested_by_customer")
+      if (refundError) return fail(refundError)
       await tx
         .update(schema.orders)
         .set({ status: "cancelled", refundedCents: order.refundedCents + refund, updatedAt: now })
@@ -143,14 +181,15 @@ const refundInput = z.object({
 const reasonLabel = { requested_by_customer: "requested by the customer", duplicate: "duplicate charge", fraudulent: "fraudulent" }
 
 /**
- * Records a full or partial refund. Items go back in stock only on a full refund (a partial one
- * doesn't say which item came back). Stripe isn't connected yet, so no money moves.
+ * Refunds an order in full or in part: card payments are refunded through Stripe (test mode) first,
+ * then the refund is recorded. Items go back in stock only on a full refund (a partial one doesn't
+ * say which item came back).
  */
 export async function refundOrder(input: unknown): Promise<ActionResult> {
   const actorId = await adminId()
   if (!actorId) return fail(NOT_ALLOWED)
   const parsed = refundInput.safeParse(input)
-  if (!parsed.success) return fail("Enter a refund amount in dollars and cents.")
+  if (!parsed.success) return fail("Enter a refund amount in rupees, like 2500 or 2500.50.")
   const { orderId, amountCents, reason, restock } = parsed.data
 
   const result = await transaction(async (tx): Promise<ActionResult & { restocked?: boolean; emailId?: string }> => {
@@ -159,6 +198,9 @@ export async function refundOrder(input: unknown): Promise<ActionResult> {
     if (!canRefund(order.status)) return fail(`A ${orderStatusLabel[order.status].toLowerCase()} order can't be refunded.`)
     const refundable = order.totalCents - order.refundedCents
     if (amountCents > refundable) return fail(`At most ${formatPrice(refundable)} can be refunded.`)
+
+    const refundError = await refundCardPayment(order, amountCents, reason)
+    if (refundError) return fail(refundError)
 
     const full = amountCents === refundable
     const status = full ? "refunded" : "partially_refunded"
@@ -171,7 +213,7 @@ export async function refundOrder(input: unknown): Promise<ActionResult> {
     await tx.insert(schema.orderEvents).values({
       orderId: order.id,
       status,
-      note: `${full ? "Full" : "Partial"} refund of ${formatPrice(amountCents)} (${reasonLabel[reason]})${restocked ? "; items restocked" : ""}`,
+      note: `${full ? "Full" : "Partial"} refund of ${formatPrice(amountCents)}${order.stripePaymentIntentId ? " to the card through Stripe" : ""} (${reasonLabel[reason]})${restocked ? "; items restocked" : ""}`,
       actorId,
       createdAt: now,
     })

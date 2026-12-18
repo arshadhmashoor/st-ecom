@@ -2,6 +2,7 @@
  * Hard-coded demo catalog (replaced by the Neon database in Milestone 2).
  * All brands and products are fictional. Photos are from Unsplash; credits are in
  * public/images/products/CREDITS.md and public/images/home/CREDITS.md.
+ * Prices are in rupee cents: 1_499_000 is Rs. 14,990.
  */
 import { departmentOf } from "@/lib/categories"
 import type { Product, ProductVariant } from "@/lib/types"
@@ -100,8 +101,8 @@ export const products: Product[] = [
     shortDescription: "A soft-touch pad that fast-charges any Qi phone or earbuds case.",
     description:
       "Halo is the charger you leave out on purpose. A silicone top keeps your phone from sliding, a weighted aluminium base keeps the pad in place, and a dimmable status light switches off at night. Drop your phone on it and walk away: it charges at up to 15W and stops at full.",
-    basePriceCents: 4900,
-    compareAtPriceCents: 5900,
+    basePriceCents: 1_499_000,
+    compareAtPriceCents: 1_799_000,
     tags: ["wireless", "qi", "fast charging", "bedside"],
     specs: [
       { label: "Output", value: "Up to 15W (Qi), 7.5W for iPhone" },
@@ -135,7 +136,7 @@ export const products: Product[] = [
     shortDescription: "Adaptive noise cancelling, 30-hour battery and a pocket-sized case.",
     description:
       "Aura Pro pairs custom 11 mm drivers with adaptive noise cancelling that adjusts to the room you're in. Transparency mode lets the world back in with a long press, and the wireless case tops up the buds four times over. Sweat and splash resistant (IPX5).",
-    basePriceCents: 12900,
+    basePriceCents: 3_899_000,
     tags: ["earbuds", "anc", "bluetooth", "airpods alternative"],
     specs: [
       { label: "Noise cancelling", value: "Adaptive ANC with transparency mode" },
@@ -169,7 +170,7 @@ export const products: Product[] = [
     shortDescription: "Cushioned over-ears with deep noise cancelling and 40-hour battery.",
     description:
       "Memory-foam cushions wrapped in vegan leather, a band that doesn't pinch, and noise cancelling that quiets trains and open offices. Halo folds flat into its felt case and charges to 5 hours of listening in 10 minutes.",
-    basePriceCents: 19900,
+    basePriceCents: 5_999_000,
     tags: ["headphones", "anc", "over-ear", "travel"],
     specs: [
       { label: "Drivers", value: "40 mm dynamic" },
@@ -202,7 +203,7 @@ export const products: Product[] = [
     shortDescription: "Merino felt sleeve with a vegetable-tanned leather pocket for your pen.",
     description:
       "Thick merino wool felt protects your tablet from scratches and bumps, while a leather pocket on the front holds a stylus, cable or charger. Handmade in small batches; the leather darkens beautifully with use.",
-    basePriceCents: 4500,
+    basePriceCents: 1_399_000,
     tags: ["tablet", "sleeve", "felt", "leather", "handmade"],
     optionLabel: "Size",
     specs: [
@@ -215,7 +216,7 @@ export const products: Product[] = [
     ratingAvg: 4.6,
     ratingCount: 127,
     media: [{ url: H("product-tablet-sleeve"), alt: "Felt tablet sleeve with a leather pen pocket" }],
-    variants: grid([colors.felt, colors.tan], [{ option: "11-inch" }, { option: "13-inch", price: 4900 }], [12, 7, 9, 0]),
+    variants: grid([colors.felt, colors.tan], [{ option: "11-inch" }, { option: "13-inch", price: 1_499_000 }], [12, 7, 9, 0]),
     createdAt: "2026-05-30T09:00:00Z",
   }),
   product({
@@ -228,7 +229,7 @@ export const products: Product[] = [
     shortDescription: "A solid oak block with a curved arm that keeps headphones in shape.",
     description:
       "Turned from a single block of oak and finished with natural oil, this stand gives your headphones a proper home on the desk. The curved arm matches the shape of the headband, so cushions don't flatten over time.",
-    basePriceCents: 3900,
+    basePriceCents: 1_199_000,
     tags: ["headphone stand", "wood", "desk"],
     specs: [
       { label: "Material", value: "Solid oak or walnut, oil finish" },
@@ -256,7 +257,7 @@ export const products: Product[] = [
     shortDescription: "Silky silicone with a microfibre lining and raised camera lip.",
     description:
       "Our house case: liquid silicone that feels soft in the hand and grips on the table, lined with microfibre to protect the finish of your phone. A raised lip around the camera and screen keeps lenses and glass off flat surfaces.",
-    basePriceCents: 2900,
+    basePriceCents: 869_000,
     tags: ["case", "silicone", "cover", "magsafe"],
     optionLabel: "Model",
     specs: [
@@ -289,8 +290,8 @@ export const products: Product[] = [
     shortDescription: "Slim power bank with three built-in cables: USB-C, Lightning and micro-USB.",
     description:
       "Trio carries its own cables, so you never leave the house without the right one. Charge up to three devices at once, or top up your phone twice from a full bank. The matte shell resists fingerprints and the LED shows charge in 25% steps.",
-    basePriceCents: 4900,
-    compareAtPriceCents: 5900,
+    basePriceCents: 1_499_000,
+    compareAtPriceCents: 1_799_000,
     tags: ["power bank", "portable charger", "travel"],
     specs: [
       { label: "Capacity", value: "10,000 mAh (37 Wh)" },
@@ -320,7 +321,7 @@ export const products: Product[] = [
     shortDescription: "Room-filling 360° sound with voice control and multi-room pairing.",
     description:
       "Orb's seven tweeters and an upward woofer spread sound evenly around the room. Pair two for stereo, or group speakers across the house from the app. Works with your phone's voice assistant over Wi-Fi or Bluetooth.",
-    basePriceCents: 9900,
+    basePriceCents: 2_999_000,
     tags: ["speaker", "smart speaker", "wifi", "bluetooth"],
     specs: [
       { label: "Drivers", value: "7 tweeters, 4-inch woofer" },
@@ -348,8 +349,8 @@ export const products: Product[] = [
     categorySlug: "smartphones",
     shortDescription: "6.3-inch 120Hz OLED, 50 MP camera and a two-day battery. Unlocked.",
     description:
-      "Lumen X1 is a flagship-grade phone without the flagship price. A bright 6.3-inch OLED, a 50 MP main camera with optical stabilisation, and a 4,500 mAh battery that comfortably lasts two days. Ships unlocked for all major US carriers, with five years of updates.",
-    basePriceCents: 69900,
+      "Lumen X1 is a flagship-grade phone without the flagship price. A bright 6.3-inch OLED, a 50 MP main camera with optical stabilisation, and a 4,500 mAh battery that comfortably lasts two days. Ships unlocked for every Sri Lankan network, with five years of updates.",
+    basePriceCents: 20_999_000,
     tags: ["smartphone", "android", "5g", "unlocked", "phone"],
     optionLabel: "Storage",
     specs: [
@@ -370,7 +371,7 @@ export const products: Product[] = [
     ],
     variants: grid(
       [colors.midnight, colors.sand],
-      [{ option: "128 GB" }, { option: "256 GB", price: 79900 }, { option: "512 GB", price: 94900 }],
+      [{ option: "128 GB" }, { option: "256 GB", price: 23_999_000 }, { option: "512 GB", price: 28_499_000 }],
       [14, 9, 3, 11, 6, 0]
     ),
     createdAt: "2026-09-20T09:00:00Z",
@@ -385,7 +386,7 @@ export const products: Product[] = [
     shortDescription: "Titanium frame, triple camera with 5× zoom and an all-day display.",
     description:
       "Aria 14 Pro is built around a titanium frame and a 6.1-inch always-on display. Its triple camera adds a 5× periscope lens for portraits and concerts, and the new image engine handles low light without the noise.",
-    basePriceCents: 99900,
+    basePriceCents: 29_999_000,
     tags: ["smartphone", "pro", "camera phone", "5g", "phone"],
     optionLabel: "Storage",
     specs: [
@@ -402,7 +403,7 @@ export const products: Product[] = [
     media: [{ url: H("dept-phones"), alt: "Aria 14 Pro in desert gold on a wooden desk" }],
     variants: grid(
       [colors.gold, colors.graphite],
-      [{ option: "256 GB" }, { option: "512 GB", price: 114900 }],
+      [{ option: "256 GB" }, { option: "512 GB", price: 34_499_000 }],
       [7, 4, 10, 2]
     ),
     createdAt: "2026-10-04T09:00:00Z",
@@ -417,7 +418,7 @@ export const products: Product[] = [
     shortDescription: "An 11-inch 2.5K tablet bundled with a slim magnetic keyboard cover.",
     description:
       "Work on the couch, sketch on the train, stream in bed. Lumen Tab 11 pairs a 2.5K 144Hz screen with quad speakers, and the bundled keyboard cover snaps on magnetically and charges from the tablet.",
-    basePriceCents: 44900,
+    basePriceCents: 13_499_000,
     tags: ["tablet", "keyboard", "bundle", "android tablet"],
     optionLabel: "Storage",
     specs: [
@@ -433,7 +434,7 @@ export const products: Product[] = [
     media: [{ url: P("tablet-keyboard"), alt: "Lumen Tab 11 with its white keyboard cover" }],
     variants: [
       { color: colors.frost, option: "128 GB", stock: 12 },
-      { color: colors.frost, option: "256 GB", price: 52900, stock: 5 },
+      { color: colors.frost, option: "256 GB", price: 15_899_000, stock: 5 },
     ],
     createdAt: "2026-10-22T09:00:00Z",
   }),
@@ -447,8 +448,8 @@ export const products: Product[] = [
     shortDescription: "Light, comfortable everyday earbuds with a clip-on pebble case.",
     description:
       "Pebble is made for every day: a feather-light fit, clear calls with four mics, and a rounded case that clips to a bag or keyring. Eight hours per charge, plus three more charges in the case.",
-    basePriceCents: 5900,
-    compareAtPriceCents: 6900,
+    basePriceCents: 1_799_000,
+    compareAtPriceCents: 2_099_000,
     tags: ["earbuds", "budget", "bluetooth", "wireless"],
     specs: [
       { label: "Battery", value: "8 h buds, 32 h with case" },
@@ -478,7 +479,7 @@ export const products: Product[] = [
     shortDescription: "Studio-tuned sound, hybrid ANC and a 50-hour battery.",
     description:
       "Noir is tuned with recording engineers for a flat, honest sound that still has punch. Hybrid noise cancelling uses six microphones, and the ear cups swivel flat for a DJ-style single-ear listen.",
-    basePriceCents: 15900,
+    basePriceCents: 4_799_000,
     tags: ["headphones", "studio", "anc", "over-ear"],
     specs: [
       { label: "Drivers", value: "40 mm beryllium-coated" },
@@ -504,7 +505,7 @@ export const products: Product[] = [
     shortDescription: "Knit-band headphones in soft neutrals, made for long listening.",
     description:
       "Cove swaps a plastic band for breathable knit and wraps the cups in linen-textured fabric. It's light enough for an all-day work session, with 45 hours of battery and a built-in mic for calls.",
-    basePriceCents: 12900,
+    basePriceCents: 3_899_000,
     tags: ["headphones", "on-ear", "lightweight", "wireless"],
     specs: [
       { label: "Battery", value: "45 h" },
@@ -532,7 +533,7 @@ export const products: Product[] = [
     shortDescription: "Broadcast-quality USB-C mic for podcasts, streams and calls.",
     description:
       "Plug Sonora into a laptop, tablet or phone and record studio-clean voice with no interface needed. The cardioid capsule rejects room noise, and a zero-latency headphone jack lets you hear yourself as you speak.",
-    basePriceCents: 11900,
+    basePriceCents: 3_599_000,
     tags: ["microphone", "podcast", "streaming", "usb mic"],
     optionLabel: "Bundle",
     specs: [
@@ -548,7 +549,7 @@ export const products: Product[] = [
     media: [{ url: P("microphone"), alt: "Sonora microphone on a boom arm with shock mount" }],
     variants: [
       { color: colors.black, option: "Mic only", stock: 17 },
-      { color: colors.black, option: "Mic + boom arm", price: 14900, stock: 8 },
+      { color: colors.black, option: "Mic + boom arm", price: 4_499_000, stock: 8 },
     ],
     createdAt: "2026-10-15T09:00:00Z",
   }),
@@ -562,7 +563,7 @@ export const products: Product[] = [
     shortDescription: "Snap-on magnetic charger with a desk stand that tilts your phone up.",
     description:
       "MagLock snaps onto the back of magnetic phones and cases, then clicks into its weighted stand so you can watch, call or use StandBy while charging. Lift it off and it works as a flat charger, too.",
-    basePriceCents: 3900,
+    basePriceCents: 1_199_000,
     tags: ["magsafe", "magnetic", "wireless", "qi2", "stand"],
     specs: [
       { label: "Output", value: "15W (Qi2)" },
@@ -590,7 +591,7 @@ export const products: Product[] = [
     shortDescription: "Compact GaN charger that fast-charges phones, tablets and laptops.",
     description:
       "Gallium-nitride inside means more power in less space. The 20W model fast-charges a phone to 50% in 30 minutes; the 65W model can also power a laptop. Fold-flat prongs keep it pocket-friendly.",
-    basePriceCents: 1900,
+    basePriceCents: 569_000,
     tags: ["charger", "usb-c", "gan", "fast charging", "adapter"],
     optionLabel: "Wattage",
     specs: [
@@ -609,8 +610,8 @@ export const products: Product[] = [
     ],
     variants: [
       { color: colors.white, option: "20W", stock: 80 },
-      { color: colors.white, option: "30W", price: 2500, stock: 62 },
-      { color: colors.white, option: "65W", price: 4500, stock: 6 },
+      { color: colors.white, option: "30W", price: 749_000, stock: 62 },
+      { color: colors.white, option: "65W", price: 1_399_000, stock: 6 },
     ],
     createdAt: "2026-07-21T09:00:00Z",
   }),
@@ -624,7 +625,7 @@ export const products: Product[] = [
     shortDescription: "A tangle-free braided cable rated for 60W and 20,000 bends.",
     description:
       "Double-braided nylon over a reinforced core, aluminium plugs that fit through thick cases, and a leather cable tie to keep it tidy in your bag. Supports 60W fast charging and USB 2.0 data.",
-    basePriceCents: 1500,
+    basePriceCents: 449_000,
     tags: ["cable", "usb-c", "braided", "charging cable"],
     optionLabel: "Length",
     specs: [
@@ -640,7 +641,7 @@ export const products: Product[] = [
       { url: P("usbc-cable"), alt: "Copper braided USB-C cable close up" },
       { url: P("usbc-cable-white"), alt: "White USB-C cable on a white surface" },
     ],
-    variants: grid([colors.copper, colors.white], [{ option: "1 m" }, { option: "2 m", price: 1900 }], [90, 45, 70, 28]),
+    variants: grid([colors.copper, colors.white], [{ option: "1 m" }, { option: "2 m", price: 569_000 }], [90, 45, 70, 28]),
     createdAt: "2026-06-05T09:00:00Z",
   }),
   product({
@@ -653,7 +654,7 @@ export const products: Product[] = [
     shortDescription: "High-capacity power bank that charges a phone four times.",
     description:
       "Verde is the one for long weekends and festivals: four full phone charges, 22.5W fast charging and two ports so you can share. The textured shell is made from 50% recycled plastic.",
-    basePriceCents: 5900,
+    basePriceCents: 1_799_000,
     tags: ["power bank", "high capacity", "travel", "recycled"],
     specs: [
       { label: "Capacity", value: "20,000 mAh (74 Wh)" },
@@ -679,7 +680,7 @@ export const products: Product[] = [
     shortDescription: "A pocketable aluminium power bank for one full phone charge.",
     description:
       "Slate is smaller than a deck of cards and wrapped in brushed aluminium. One full charge for most phones, 20W USB-C output and pass-through charging so it tops itself up while charging your phone.",
-    basePriceCents: 3900,
+    basePriceCents: 1_199_000,
     tags: ["power bank", "compact", "aluminium"],
     specs: [
       { label: "Capacity", value: "5,000 mAh" },
@@ -704,7 +705,7 @@ export const products: Product[] = [
     shortDescription: "Ultra-thin aramid case with built-in magnets for snap-on accessories.",
     description:
       "Woven from aramid fibre, the material used in body armour, this case is 0.8 mm thin yet stiff and scratch resistant. Built-in magnets work with MagLock chargers, mounts and wallets.",
-    basePriceCents: 3500,
+    basePriceCents: 1_099_000,
     tags: ["case", "aramid", "magsafe", "magnetic", "slim"],
     optionLabel: "Model",
     specs: [
@@ -734,7 +735,7 @@ export const products: Product[] = [
     shortDescription: "Bubble-free tempered glass with an install frame. Two in the box.",
     description:
       "Edge-to-edge 9H glass with an oleophobic coating that keeps fingerprints down and touch response sharp. The included frame lines it up perfectly in under a minute. Case-friendly edges.",
-    basePriceCents: 1900,
+    basePriceCents: 569_000,
     tags: ["screen protector", "tempered glass", "glass"],
     optionLabel: "Model",
     specs: [
@@ -766,7 +767,7 @@ export const products: Product[] = [
     shortDescription: "Elastic grid organiser for cables, chargers and power banks.",
     description:
       "Everything in its place: an elastic grid holds cables and adapters flat, mesh pockets catch the small things, and a padded sleeve fits a power bank or phone. Water-resistant shell with a lockable zip.",
-    basePriceCents: 3500,
+    basePriceCents: 1_099_000,
     tags: ["pouch", "organiser", "travel", "cable organizer"],
     specs: [
       { label: "Size", value: "24 × 16 × 5 cm" },
@@ -793,7 +794,7 @@ export const products: Product[] = [
     shortDescription: "A quiet, slim keyboard and mouse set that pairs with three devices.",
     description:
       "Low-profile scissor keys, a full number pad and a sculpted mouse, all in matching ivory. Switch between laptop, tablet and phone with one key. Rechargeable over USB-C; a charge lasts about two months.",
-    basePriceCents: 8900,
+    basePriceCents: 2_699_000,
     tags: ["keyboard", "mouse", "wireless", "bluetooth", "desk"],
     specs: [
       { label: "Connection", value: "Bluetooth, up to 3 devices" },
@@ -818,7 +819,7 @@ export const products: Product[] = [
     shortDescription: "A slim mechanical keyboard with hot-swap switches and warm backlight.",
     description:
       "All the feel of a mechanical keyboard in a slim aluminium body. Choose smooth linear or tactile switches, swap them later without soldering, and connect by Bluetooth or cable.",
-    basePriceCents: 11900,
+    basePriceCents: 3_599_000,
     tags: ["keyboard", "mechanical", "wireless", "desk"],
     optionLabel: "Switches",
     specs: [
@@ -848,7 +849,7 @@ export const products: Product[] = [
     shortDescription: "A full-size controller for phone, tablet and PC gaming.",
     description:
       "Hall-effect sticks that never drift, clicky face buttons and a phone clip that holds devices up to 7 inches. Play cloud games on your phone or plug into a PC for zero-lag wired play.",
-    basePriceCents: 5900,
+    basePriceCents: 1_799_000,
     tags: ["controller", "gamepad", "gaming", "bluetooth"],
     specs: [
       { label: "Sticks", value: "Hall-effect, anti-drift" },
@@ -874,7 +875,7 @@ export const products: Product[] = [
     shortDescription: "Sharp 2K video with auto-framing and a privacy shutter.",
     description:
       "Look your best on calls: Clarity's large sensor handles dim rooms, auto-framing keeps you centred, and twin mics cut keyboard noise. A sliding shutter covers the lens when you're done.",
-    basePriceCents: 7900,
+    basePriceCents: 2_399_000,
     tags: ["webcam", "camera", "video calls", "streaming"],
     specs: [
       { label: "Resolution", value: "2K at 30 fps, 1080p at 60 fps" },
@@ -900,7 +901,7 @@ export const products: Product[] = [
     shortDescription: "An always-on smartwatch with GPS, heart-rate and sleep tracking.",
     description:
       "Regent S2 tracks workouts with dual-band GPS, measures heart rate, blood oxygen and sleep stages, and shows your messages on a bright always-on display. Up to three days per charge.",
-    basePriceCents: 24900,
+    basePriceCents: 7_499_000,
     tags: ["smartwatch", "watch", "fitness", "gps"],
     optionLabel: "Case size",
     specs: [
@@ -920,7 +921,7 @@ export const products: Product[] = [
     ],
     variants: grid(
       [colors.midnight, colors.silver],
-      [{ option: "41 mm" }, { option: "45 mm", price: 27900 }],
+      [{ option: "41 mm" }, { option: "45 mm", price: 8_399_000 }],
       [15, 11, 8, 0]
     ),
     createdAt: "2026-09-02T09:00:00Z",
@@ -935,8 +936,8 @@ export const products: Product[] = [
     shortDescription: "A slim band for steps, heart rate and sleep, with a 14-day battery.",
     description:
       "Pulse counts steps, tracks heart rate and sleep, and nudges you to move. Its colour screen shows messages and timers, and the battery lasts two weeks.",
-    basePriceCents: 6900,
-    compareAtPriceCents: 7900,
+    basePriceCents: 2_099_000,
+    compareAtPriceCents: 2_399_000,
     tags: ["fitness band", "tracker", "sleep", "steps"],
     specs: [
       { label: "Battery", value: "Up to 14 days" },
@@ -961,7 +962,7 @@ export const products: Product[] = [
     shortDescription: "A drop-proof SSD with 1,050 MB/s speeds and a carabiner loop.",
     description:
       "Back up a phone in minutes or edit 4K video straight off the drive. Vault survives 3 m drops and splashes (IP65), and works with USB-C phones, tablets and laptops.",
-    basePriceCents: 8900,
+    basePriceCents: 2_699_000,
     tags: ["ssd", "storage", "backup", "rugged"],
     optionLabel: "Capacity",
     specs: [
@@ -976,8 +977,8 @@ export const products: Product[] = [
     media: [{ url: H("dept-storage"), alt: "Vault SSD on a dark wooden desk" }],
     variants: [
       { color: colors.black, option: "500 GB", stock: 18 },
-      { color: colors.black, option: "1 TB", price: 11900, stock: 25 },
-      { color: colors.black, option: "2 TB", price: 17900, stock: 7 },
+      { color: colors.black, option: "1 TB", price: 3_599_000, stock: 25 },
+      { color: colors.black, option: "2 TB", price: 5_399_000, stock: 7 },
     ],
     createdAt: "2026-08-07T09:00:00Z",
   }),
@@ -991,7 +992,7 @@ export const products: Product[] = [
     shortDescription: "A tiny dual-ended drive for phones, tablets and laptops.",
     description:
       "USB-C on one end, USB-A on the other: move photos off your phone and onto any computer. Metal body, keyring loop and read speeds up to 400 MB/s.",
-    basePriceCents: 1500,
+    basePriceCents: 449_000,
     tags: ["flash drive", "usb", "storage", "otg"],
     optionLabel: "Capacity",
     specs: [
@@ -1005,8 +1006,8 @@ export const products: Product[] = [
     media: [{ url: P("flash-drive"), alt: "Black flash drive on a white surface" }],
     variants: [
       { color: colors.black, option: "64 GB", stock: 60 },
-      { color: colors.black, option: "128 GB", price: 2200, stock: 44 },
-      { color: colors.black, option: "256 GB", price: 3500, stock: 19 },
+      { color: colors.black, option: "128 GB", price: 659_000, stock: 44 },
+      { color: colors.black, option: "256 GB", price: 1_099_000, stock: 19 },
     ],
     createdAt: "2026-06-12T09:00:00Z",
   }),
@@ -1020,7 +1021,7 @@ export const products: Product[] = [
     shortDescription: "A fast A2 microSD card for phones, cameras and handheld consoles.",
     description:
       "Rated A2 and V30 for 4K video and fast app loading. Waterproof, temperature-proof and X-ray-proof, with an SD adapter in the box.",
-    basePriceCents: 1900,
+    basePriceCents: 569_000,
     tags: ["microsd", "memory card", "storage"],
     optionLabel: "Capacity",
     specs: [
@@ -1035,8 +1036,8 @@ export const products: Product[] = [
     media: [{ url: P("microsd-card"), alt: "Inserting a microSD card into a device" }],
     variants: [
       { option: "128 GB", stock: 75 },
-      { option: "256 GB", price: 2900, stock: 52 },
-      { option: "512 GB", price: 4900, stock: 18 },
+      { option: "256 GB", price: 869_000, stock: 52 },
+      { option: "512 GB", price: 1_499_000, stock: 18 },
     ],
     createdAt: "2026-07-17T09:00:00Z",
   }),
@@ -1050,7 +1051,7 @@ export const products: Product[] = [
     shortDescription: "A reclaimed-teak stand that holds your phone at the perfect angle.",
     description:
       "Carved from reclaimed Sri Lankan teak, this stand props your phone up for video calls, recipes and alarms. A cable slot lets you charge while it stands.",
-    basePriceCents: 2900,
+    basePriceCents: 869_000,
     tags: ["phone stand", "wood", "desk", "teak"],
     specs: [
       { label: "Material", value: "Reclaimed teak, oil finish" },
@@ -1075,7 +1076,7 @@ export const products: Product[] = [
     shortDescription: "A one-hand magnetic mount that clips firmly to any air vent.",
     description:
       "Roadie's hook clamp locks onto horizontal and vertical vents without sagging, and strong magnets hold your phone steady over potholes. Rotates 360° for portrait or landscape navigation.",
-    basePriceCents: 2500,
+    basePriceCents: 749_000,
     tags: ["car mount", "vent", "magnetic", "driving"],
     specs: [
       { label: "Hold", value: "N52 magnets, 1.5 kg pull" },
@@ -1100,7 +1101,7 @@ export const products: Product[] = [
     shortDescription: "An extendable stand with a phone holder and a flexible arm.",
     description:
       "Atlas extends from 50 cm to 2 m, with a flexible gooseneck arm and a phone holder that tilts and rotates. Shoot overhead recipes, record tutorials or hang a ring light.",
-    basePriceCents: 4500,
+    basePriceCents: 1_399_000,
     tags: ["tripod", "stand", "creator", "overhead"],
     specs: [
       { label: "Height", value: "50–200 cm" },
@@ -1125,7 +1126,7 @@ export const products: Product[] = [
     shortDescription: "Soft, even light with adjustable warmth for video and selfies.",
     description:
       "Lumi's 18-inch LED ring gives flattering, shadow-free light. Dial the colour from warm 3200K to daylight 5600K, and use the Bluetooth remote to adjust it from your seat.",
-    basePriceCents: 4900,
+    basePriceCents: 1_499_000,
     tags: ["ring light", "lighting", "creator", "video"],
     specs: [
       { label: "Size", value: "18 inches" },
@@ -1150,7 +1151,7 @@ export const products: Product[] = [
     shortDescription: "A spring-loaded clamp that puts any phone on any tripod.",
     description:
       "Flex grips phones up to 9 cm wide with soft silicone pads and screws onto any standard tripod. A cold-shoe on top holds a mic or light.",
-    basePriceCents: 1900,
+    basePriceCents: 569_000,
     tags: ["tripod mount", "phone clamp", "creator"],
     specs: [
       { label: "Fits", value: "Phones 5.6–9 cm wide" },
@@ -1178,7 +1179,7 @@ export const products: Product[] = [
     status: "draft",
     shortDescription: "Charge a phone, watch and earbuds from one walnut stand.",
     description: "Coming in January: a walnut stand with magnetic phone, watch and earbuds chargers.",
-    basePriceCents: 12900,
+    basePriceCents: 3_899_000,
     tags: ["wireless", "3-in-1", "stand"],
     specs: [{ label: "Output", value: "15W + 5W + 5W" }],
     compatibleWith: ["iPhone 16", "iPhone 16 Pro"],
@@ -1199,7 +1200,7 @@ export const products: Product[] = [
     status: "archived",
     shortDescription: "USB-A to Lightning cable for older iPhones.",
     description: "Retired now that iPhones have moved to USB-C.",
-    basePriceCents: 1200,
+    basePriceCents: 359_000,
     tags: ["cable", "lightning"],
     specs: [{ label: "Length", value: "1 m" }],
     compatibleWith: ["iPhone 14", "iPhone 13"],

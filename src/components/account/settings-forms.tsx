@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { toast } from "sonner"
 
+import { DistrictSelect } from "@/components/forms/district-select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
+import { siteConfig } from "@/config/site"
 import { authClient, authErrorMessage, runAuth } from "@/lib/auth/client"
 import type { Address } from "@/lib/types"
 import { saveAddress, setEmailPreference } from "@/server/actions/account"
@@ -157,14 +159,17 @@ export function SettingsForms({
         </Card>
       )}
 
-      <Card title="Shipping address" description="Used as the default at checkout. We ship within the US.">
+      <Card title="Shipping address" description={`Used as the default at checkout. We deliver anywhere in ${siteConfig.country.name}.`}>
         <form className="space-y-4" onSubmit={addr.onSubmit}>
-          <Field id="line1" name="line1" label="Street address" defaultValue={address?.line1} autoComplete="address-line1" required />
-          <Field id="line2" name="line2" label="Apartment, suite (optional)" defaultValue={address?.line2} autoComplete="address-line2" />
+          <Field id="line1" name="line1" label="Street address" defaultValue={address?.line1} autoComplete="address-line1" placeholder="No. 25, Galle Road" required />
+          <Field id="line2" name="line2" label="Apartment, floor or landmark (optional)" defaultValue={address?.line2} autoComplete="address-line2" />
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field id="city" name="city" label="City" defaultValue={address?.city} autoComplete="address-level2" required />
-            <Field id="state" name="state" label="State" defaultValue={address?.state} autoComplete="address-level1" placeholder="NY" maxLength={2} required />
-            <Field id="zip" name="zip" label="ZIP code" defaultValue={address?.postalCode} autoComplete="postal-code" inputMode="numeric" required />
+            <Field id="city" name="city" label="City or town" defaultValue={address?.city} autoComplete="address-level2" placeholder="Colombo 03" required />
+            <div className="grid gap-2">
+              <Label htmlFor="state">District</Label>
+              <DistrictSelect id="state" name="state" defaultValue={address?.state} autoComplete="address-level1" className="h-10" required />
+            </div>
+            <Field id="zip" name="zip" label="Postal code" defaultValue={address?.postalCode} autoComplete="postal-code" inputMode="numeric" placeholder="00300" maxLength={5} required />
           </div>
           <SaveButton saving={addr.saving}>Save address</SaveButton>
         </form>

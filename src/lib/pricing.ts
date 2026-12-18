@@ -28,9 +28,9 @@ export function shippingFor(subtotalCents: number, method: ShippingMethod) {
 
 export const isTaxCharged = (tax: TaxSettings) => tax.enabled && tax.rateBps > 0
 
-/** Tax on an amount, rounded to the nearest cent; 0 while tax is switched off. */
+/** Tax on an amount, rounded to the nearest whole rupee like every other price; 0 while tax is off. */
 export function taxFor(amountCents: number, tax: TaxSettings) {
-  return isTaxCharged(tax) ? Math.round((amountCents * tax.rateBps) / 10_000) : 0
+  return isTaxCharged(tax) ? Math.round((amountCents * tax.rateBps) / 1_000_000) * 100 : 0
 }
 
 export function orderTotals(subtotalCents: number, method: ShippingMethod, tax: TaxSettings = NO_TAX) {

@@ -2,7 +2,7 @@ import { z } from "zod"
 
 /**
  * The product editor's fields, shared by the form (instant feedback) and the save action (the
- * check that counts). Prices are typed as dollars ("49.99") and stored as cents.
+ * check that counts). Prices are typed in rupees ("14990", or "14990.50") and stored as cents.
  *
  * Required: name, brand, tags, short description, description, price, category, each variant's
  * SKU and at least one image (mediaInputSchema). Everything else may be left empty; see
@@ -39,8 +39,8 @@ export const productFormSchema = z
       .string()
       .max(500)
       .refine((v) => v.split(",").some((t) => t.trim()), "Add at least one tag"),
-    price: z.string().regex(money, "Enter a price like 49.99"),
-    compareAt: z.string().regex(optionalMoney, "Enter a price like 59.99"),
+    price: z.string().regex(money, "Enter a price in rupees, like 14990"),
+    compareAt: z.string().regex(optionalMoney, "Enter a price in rupees, like 16990"),
     optionLabel: z.string().trim().max(40),
     variants: z
       .array(
@@ -49,7 +49,7 @@ export const productFormSchema = z
           name: z.string().trim().max(80),
           sku: z.string().trim().min(1, "Add a SKU").max(40).regex(/^[A-Z0-9-]+$/, "Capitals, digits, dashes"),
           colorHex: z.string().regex(/^(#[0-9a-fA-F]{6})?$/, "Pick a colour"),
-          price: z.string().regex(optionalMoney, "e.g. 49.99"),
+          price: z.string().regex(optionalMoney, "e.g. 14990"),
           stock: z.number({ error: "Number" }).int("Whole number").min(0, "0 or more").max(100_000, "Too many"),
         })
       )
@@ -106,7 +106,7 @@ export const mediaInputSchema = z
   .min(1, "Add at least one image")
   .max(12, "Up to 12 images")
 
-export const toCents = (dollars: string) => Math.round(Number(dollars) * 100)
+export const toCents = (rupees: string) => Math.round(Number(rupees) * 100)
 
 /**
  * A variant's colour and option come from its name: "Midnight / 256 GB" is colour Midnight with

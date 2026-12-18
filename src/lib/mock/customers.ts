@@ -12,21 +12,22 @@ const lastNames = [
   "Davis", "Lopez", "Wilson", "Anderson", "Taylor", "Thomas", "Moore", "Jackson", "Lee", "Harris", "Clark",
   "Lewis", "Walker", "Young", "Allen", "Wright", "Scott", "Rivera", "Hughes",
 ]
+/** Towns across Sri Lanka; `state` holds the district and `zip` the 5-digit postal code. */
 const places = [
-  { city: "Brooklyn", state: "NY", zip: "11215" },
-  { city: "Austin", state: "TX", zip: "78704" },
-  { city: "Seattle", state: "WA", zip: "98109" },
-  { city: "Denver", state: "CO", zip: "80205" },
-  { city: "Chicago", state: "IL", zip: "60614" },
-  { city: "San Diego", state: "CA", zip: "92103" },
-  { city: "Portland", state: "OR", zip: "97209" },
-  { city: "Atlanta", state: "GA", zip: "30307" },
-  { city: "Boston", state: "MA", zip: "02116" },
-  { city: "Jersey City", state: "NJ", zip: "07302" },
-  { city: "Minneapolis", state: "MN", zip: "55408" },
-  { city: "Nashville", state: "TN", zip: "37203" },
+  { city: "Colombo 03", state: "Colombo", zip: "00300" },
+  { city: "Nugegoda", state: "Colombo", zip: "10250" },
+  { city: "Dehiwala", state: "Colombo", zip: "10350" },
+  { city: "Kandy", state: "Kandy", zip: "20000" },
+  { city: "Galle", state: "Galle", zip: "80000" },
+  { city: "Negombo", state: "Gampaha", zip: "11500" },
+  { city: "Kurunegala", state: "Kurunegala", zip: "60000" },
+  { city: "Jaffna", state: "Jaffna", zip: "40000" },
+  { city: "Matara", state: "Matara", zip: "81000" },
+  { city: "Kalutara", state: "Kalutara", zip: "12000" },
+  { city: "Batticaloa", state: "Batticaloa", zip: "30000" },
+  { city: "Anuradhapura", state: "Anuradhapura", zip: "50000" },
 ]
-const streets = ["Maple Ave", "Oak Street", "Harbor Way", "Cedar Lane", "Park Place", "Willow Drive", "Lake Road", "Elm Court"]
+const streets = ["Galle Road", "Kandy Road", "Temple Road", "Station Road", "Hospital Road", "Lake Drive", "Flower Road", "Main Street"]
 
 /** The sample customer whose order history every signed-in account sees until checkout is connected. */
 export const demoUser: Customer = {
@@ -35,18 +36,18 @@ export const demoUser: Customer = {
   email: "amara.perera@example.com",
   role: "customer",
   createdAt: daysAgo(120),
-  city: "Jersey City",
-  state: "NJ",
+  city: "Colombo 07",
+  state: "Colombo",
 }
 
 export const demoAddress: Address = {
   name: demoUser.name,
-  line1: "88 Harbor Way",
-  line2: "Apt 12B",
-  city: "Jersey City",
-  state: "NJ",
-  postalCode: "07302",
-  country: "US",
+  line1: "No. 88, Flower Road",
+  line2: "Flat 12B",
+  city: "Colombo 07",
+  state: "Colombo",
+  postalCode: "00700",
+  country: "LK",
 }
 
 const rand = createRandom(7)
@@ -76,10 +77,10 @@ export function addressFor(customer: Customer): Address {
   const n = (customer.id.charCodeAt(customer.id.length - 1) * 7) % 400
   return {
     name: customer.name,
-    line1: `${n + 12} ${streets[n % streets.length]}`,
+    line1: `No. ${n + 12}, ${streets[n % streets.length]}`,
     city: place.city,
     state: place.state,
     postalCode: place.zip,
-    country: "US",
+    country: "LK",
   }
 }

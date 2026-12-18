@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/store/page-header"
 import { getCurrentUser } from "@/lib/auth/session"
 import { getCustomerProfile } from "@/server/queries/customer"
 import { getTaxSettings } from "@/server/queries/settings"
+import { stripe } from "@/server/services/stripe"
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } }
 
@@ -34,6 +35,7 @@ async function Checkout() {
       user={user ? { name: user.name, email: user.email } : null}
       savedAddress={profile?.address}
       tax={tax}
+      payments={stripe() ? "stripe" : "simulated"}
     />
   )
 }

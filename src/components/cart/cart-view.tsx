@@ -8,6 +8,7 @@ import { FreeShippingMeter } from "@/components/cart/free-shipping-meter"
 import { Button } from "@/components/ui/button"
 import { useCart } from "@/lib/client/cart"
 import { formatPrice } from "@/lib/money"
+import { freeShippingFrom } from "@/lib/shipping-copy"
 import { formatTaxRate, isTaxCharged, NO_TAX, orderTotals, type TaxSettings } from "@/lib/pricing"
 
 /** The cart page. Totals are an estimate with standard shipping; checkout prices it for real. */
@@ -23,7 +24,7 @@ export function CartView({ tax = NO_TAX }: { tax?: TaxSettings }) {
         </span>
         <div className="space-y-2">
           <h2 className="text-3xl">Your cart is empty</h2>
-          <p className="text-muted-foreground">Find something you love: there&apos;s free shipping on orders over $100.</p>
+          <p className="text-muted-foreground">Find something you love: delivery is free on orders of {freeShippingFrom} or more.</p>
         </div>
         <div className="flex gap-2">
           <Button asChild size="lg" className="h-11 px-6">
@@ -61,7 +62,7 @@ export function CartView({ tax = NO_TAX }: { tax?: TaxSettings }) {
 
         <dl className="space-y-2 border-t border-border pt-4 text-sm">
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">Subtotal ({count} items)</dt>
+            <dt className="text-muted-foreground">Subtotal ({count} {count === 1 ? "item" : "items"})</dt>
             <dd>{formatPrice(subtotalCents)}</dd>
           </div>
           <div className="flex justify-between">

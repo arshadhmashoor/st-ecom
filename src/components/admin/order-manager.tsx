@@ -25,12 +25,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { formatPrice } from "@/lib/money"
+import { CARRIERS } from "@/lib/carriers"
+import { formatPrice, parseAmount } from "@/lib/money"
 import { allowedTransitions, canRefund, orderStatusLabel } from "@/lib/orders"
 import type { OrderStatus } from "@/lib/types"
 import { refundOrder, updateOrderStatus } from "@/server/actions/admin-orders"
 
-const carriers = ["UPS", "USPS", "FedEx"]
 const statusEmail: Partial<Record<OrderStatus, string>> = {
   shipped: "a shipping email with tracking",
   delivered: "a delivery email",
@@ -43,6 +43,9 @@ type OrderInfo = {
   totalCents: number
   refundedCents: number
   email: string
+  paidAt?: string
+  /** Set when the order was paid by card through Stripe. */
+  stripePaymentIntentId?: string
 }
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
@@ -59,7 +62,7 @@ export function OrderManager({ order }: { order: OrderInfo }) {
   const [refunded, setRefunded] = useState(order.refundedCents)
   const next = allowedTransitions(status)
   const [target, setTarget] = useState<OrderStatus | "">("")
-  const [carrier, setCarrier] = useState("UPS")
+  const [carrier, setCarrier] = useState<string>(CARRIERS[0])
   const [tracking, setTracking] = useState("")
   const [note, setNote] = useState("")
   const [trackingError, setTrackingError] = useState("")
@@ -68,7 +71,7 @@ export function OrderManager({ order }: { order: OrderInfo }) {
   async function updateStatus() {
     if (!target) return
     if (target === "shipped" && !/^[A-Z0-9]{8,30}$/i.test(tracking.trim())) {
-      setTrackingError("Enter the carrier's tracking number (8 to 30 letters and digits)")
+      setTrackingError("Enter the courier's tracking number (8 to 30 letters and digits)")
       return
     }
     setSaving(true)
@@ -120,15 +123,15 @@ export function OrderManager({ order }: { order: OrderInfo }) {
               </Select>
             </Field>
             {target === "shipped" && (
-              <div className="grid grid-cols-[6.5rem_1fr] gap-2">
+              <div className="grid grid-cols-[9.5rem_1fr] gap-2">
                 <Field>
-                  <FieldLabel htmlFor="carrier">Carrier</FieldLabel>
+                  <FieldLabel htmlFor="carrier">Courier</FieldLabel>
                   <Select value={carrier} onValueChange={setCarrier}>
                     <SelectTrigger id="carrier" className="h-10 w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {carriers.map((c) => (
+                      {CARRIERS.map((c) => (
                         <SelectItem key={c} value={c}>
                           {c}
                         </SelectItem>
@@ -183,12 +186,19 @@ export function OrderManager({ order }: { order: OrderInfo }) {
             <dd className="tabular-nums">{formatPrice(order.totalCents - refunded)}</dd>
           </div>
         </dl>
-        <p className="mt-3 text-xs text-muted-foreground">Test payment · no card was charged</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {order.stripePaymentIntentId
+            ? "Paid by card through Stripe (test mode)"
+            : order.paidAt
+              ? "Simulated test payment · no card was charged"
+              : "Not paid yet"}
+        </p>
         {canRefund(status) && refundable > 0 && (
           <RefundDialog
             orderId={order.id}
             orderNumber={order.orderNumber}
             refundableCents={refundable}
+            viaStripe={!!order.stripePaymentIntentId}
             onRefunded={(cents) => {
               setRefunded((r) => r + cents)
               setStatus(cents === refundable ? "refunded" : "partially_refunded")
@@ -204,11 +214,14 @@ function RefundDialog({
   orderId,
   orderNumber,
   refundableCents,
+  viaStripe,
   onRefunded,
 }: {
   orderId: string
   orderNumber: string
   refundableCents: number
+  /** The order was paid by card through Stripe, so the refund goes back to that card. */
+  viaStripe: boolean
   onRefunded: (cents: number) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -219,10 +232,10 @@ function RefundDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
-  const cents = kind === "full" ? refundableCents : Math.round(Number(amount) * 100)
+  const cents = kind === "full" ? refundableCents : parseAmount(amount)
 
   async function refund() {
-    if (kind === "partial" && (!/^\d+(\.\d{1,2})?$/.test(amount) || cents <= 0 || cents > refundableCents)) {
+    if (kind === "partial" && (!Number.isFinite(cents) || cents <= 0 || cents > refundableCents)) {
       setError(`Enter an amount up to ${formatPrice(refundableCents)}`)
       return
     }
@@ -262,8 +275,10 @@ function RefundDialog({
         <DialogHeader>
           <DialogTitle>Refund {orderNumber}</DialogTitle>
           <DialogDescription>
-            The refund is recorded on the order and the customer is emailed. Payments run in test mode, so no real money
-            moves. Up to {formatPrice(refundableCents)} can be refunded.
+            {viaStripe
+              ? "The money goes back to the customer's card through Stripe (test mode, so no real money moves), the refund is recorded on the order and the customer is emailed."
+              : "This order was paid with a simulated test payment, so the refund is only recorded on the order and the customer is emailed."}{" "}
+            Up to {formatPrice(refundableCents)} can be refunded.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
@@ -283,7 +298,7 @@ function RefundDialog({
               <FieldLabel htmlFor="refund-amount">Amount</FieldLabel>
               <InputGroup className="h-10">
                 <InputGroupAddon>
-                  <InputGroupText>$</InputGroupText>
+                  <InputGroupText>Rs.</InputGroupText>
                 </InputGroupAddon>
                 <InputGroupInput
                   id="refund-amount"
@@ -291,7 +306,7 @@ function RefundDialog({
                   autoFocus
                   value={amount}
                   onChange={(e) => (setAmount(e.target.value), setError(""))}
-                  placeholder="0.00"
+                  placeholder="e.g. 2500"
                   aria-invalid={!!error}
                 />
               </InputGroup>

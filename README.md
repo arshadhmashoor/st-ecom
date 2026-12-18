@@ -1,6 +1,6 @@
 # Ceylon Royal Mobile: a full-stack e-commerce store for phones & mobile accessories
 
-> **Live demo:** [st-ecom-ver.vercel.app](https://st-ecom-ver.vercel.app) · Payments run in **test mode**: checkout records a simulated payment, so no card details are needed and nothing is charged.
+> **Live demo:** [st-ecom-ver.vercel.app](https://st-ecom-ver.vercel.app) · A Sri Lankan store: prices are in **rupees (LKR)** and delivery is island-wide. Payments run on **Stripe Checkout in test mode**: pay with the test card `4242 4242 4242 4242` (any future expiry date, any CVC). Nothing is charged.
 
 Ceylon Royal Mobile is a premium, responsive online store for smartphones and mobile accessories (chargers, cables, earbuds, headphones, speakers, cases, tempered glass and more), built as a full-stack portfolio project. It covers the whole commerce loop on a real database: catalog, search and filters, product variants, cart, checkout with stock control, order tracking, verified reviews and a private admin dashboard with inventory and sales analytics.
 
@@ -13,13 +13,14 @@ Ceylon Royal Mobile is a premium, responsive online store for smartphones and mo
 | Database | **Neon Postgres** + **Drizzle ORM**: migrations, transactions, SQL analytics; cached catalog with typo-tolerant search |
 | Auth | **Neon Auth** (managed Better Auth) — email/password + Google |
 | Media | **ImageKit** — image/video uploads, CDN, on-the-fly transforms |
-| Payments | Simulated test payments today; **Stripe Checkout** (test mode) + webhooks next |
+| Payments | **Stripe Checkout** (test mode) charging in Sri Lankan rupees: hosted payment page, signed webhooks, card refunds from the admin |
 | Email | **Resend** (sandbox: delivered to the store owner's inbox) + in-app email outbox |
 | Quality | Vitest, Playwright, GitHub Actions CI, Sentry, Vercel Analytics |
 
 ## Features (roadmap)
 
 - [x] Design system (royal black & gold), responsive layout, 8-department category tree
+- [x] Built for Sri Lanka: prices in rupees (LKR), island-wide delivery rates, addresses with the 25 districts and 5-digit postal codes, local couriers for tracking
 - [x] Landing page: lifestyle hero, department tiles, best sellers and new arrivals, editorial banners, newsletter
 - [x] Catalog on Neon + Drizzle: shop and category pages with filters, sorting and pagination, search with typo correction
 - [x] Product pages: image gallery with zoom, colour and model/storage variants, live stock, spec sheets and verified-purchase reviews
@@ -28,7 +29,7 @@ Ceylon Royal Mobile is a premium, responsive online store for smartphones and mo
 - [x] Account: order history with a status timeline and tracking, wishlist, saved address and email preferences; guest order lookup
 - [x] Admin: sales dashboard, products with variants and ImageKit uploads, inventory with an adjustment log, order fulfilment and refunds, review moderation, customers, email outbox, and a tax switch with a configurable rate (off by default)
 - [x] Order emails through Resend: confirmation, shipping, delivery and refund emails; the sandbox delivers to the owner's inbox and every email is kept in the outbox (test button in Admin › Settings)
-- [ ] Stripe Checkout with webhooks (the checkout already reserves stock and re-prices on the server)
+- [x] Stripe Checkout (test mode): stock is held while the shopper pays; signed webhooks and the return link both settle the order safely (idempotent); abandoned payment pages expire and restock; full and partial card refunds from the admin. Without Stripe keys, checkout falls back to a simulated payment
 - [ ] Carts saved to the account and merged on sign-in
 - [ ] Tests (Vitest, Playwright) and CI
 - [ ] **v2:** AI shopping assistant, visual search, AI descriptions and comparisons
@@ -44,6 +45,8 @@ npm run dev
 ```
 
 See `.env.example` for every variable and where to find it.
+
+Stripe can't reach `localhost`, so locally the order is settled when Stripe sends the shopper back to the store. In production a webhook endpoint (`/api/webhooks/stripe`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `checkout.session.expired`) also settles orders whose shopper closed the tab before returning.
 
 ## Credits
 

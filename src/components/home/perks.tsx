@@ -1,7 +1,9 @@
 import { BadgeCheckIcon, LockIcon, RotateCcwIcon, TruckIcon } from "lucide-react"
 
+import { freeShippingFrom } from "@/lib/shipping-copy"
+
 const perks = [
-  { icon: TruckIcon, title: "Free shipping", body: "On US orders over $100" },
+  { icon: TruckIcon, title: "Free delivery", body: `Island-wide from ${freeShippingFrom}` },
   { icon: RotateCcwIcon, title: "30-day returns", body: "Easy, no-fuss returns" },
   { icon: BadgeCheckIcon, title: "Quality checked", body: "Every charger safety-tested" },
   { icon: LockIcon, title: "Secure checkout", body: "Payments handled by Stripe" },

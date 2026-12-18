@@ -183,7 +183,7 @@ function RankedBars({ rows }: { rows: { key: string; label: string; valueCents: 
   return (
     <ul className="space-y-3">
       {rows.map((r) => (
-        <li key={r.key} className="grid grid-cols-[minmax(6rem,8rem)_1fr_4.5rem] items-center gap-3 text-sm">
+        <li key={r.key} className="grid grid-cols-[minmax(6rem,8rem)_1fr_7.5rem] items-center gap-3 text-sm">
           <span className="truncate">{r.label}</span>
           <span className="h-2.5" aria-hidden>
             {r.valueCents > 0 && (

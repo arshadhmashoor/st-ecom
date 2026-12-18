@@ -3,6 +3,7 @@
  * realistic data. Deterministic: the same seed always produces the same orders.
  */
 import { siteConfig } from "@/config/site"
+import type { Carrier } from "@/lib/carriers"
 import { variantPrice } from "@/lib/product"
 import type { Customer, Order, OrderEvent, OrderItem, OrderStatus, Product } from "@/lib/types"
 
@@ -15,13 +16,15 @@ const active = products.filter((p) => p.status === "active")
 // Featured products sell more often.
 const weighted = active.flatMap((p) => (p.featured ? [p, p, p] : [p]))
 
-const carriers = [
-  { name: "UPS", url: (n: string) => `https://www.ups.com/track?tracknum=${n}` },
-  { name: "USPS", url: (n: string) => `https://tools.usps.com/go/TrackConfirmAction?tLabels=${n}` },
-  { name: "FedEx", url: (n: string) => `https://www.fedex.com/fedextrack/?trknbr=${n}` },
+/** Sri Lankan couriers (lib/carriers) with the shape of their tracking numbers. */
+const carriers: { name: Carrier; number: () => string }[] = [
+  { name: "Domex", number: () => `DX${rand.int(100000000, 999999999)}` },
+  { name: "Pronto", number: () => `PR${rand.int(100000000, 999999999)}` },
+  { name: "Sri Lanka Post", number: () => `RR${rand.int(100000000, 999999999)}LK` },
 ]
 
 const TAX_RATE = 0.07
+const [standardRate, expressRate] = siteConfig.shipping.options
 
 function item(product: Product, variantIndex: number, quantity: number): OrderItem {
   const v = product.variants[variantIndex % product.variants.length]
@@ -90,15 +93,16 @@ function makeOrder(customer: Customer, items: OrderItem[], age: number, status: 
   const subtotalCents = items.reduce((s, i) => s + i.unitPriceCents * i.quantity, 0)
   const express = rand.chance(0.18)
   const free = subtotalCents >= siteConfig.shipping.freeThresholdCents
-  const shippingCents = express ? 1499 : free ? 0 : 599
-  const taxCents = Math.round(subtotalCents * TAX_RATE)
+  const shippingCents = express ? expressRate.amountCents : free ? 0 : standardRate.amountCents
+  // Whole rupees, like every price in the store.
+  const taxCents = Math.round((subtotalCents * TAX_RATE) / 100) * 100
   const totalCents = subtotalCents + shippingCents + taxCents
   const paid = status !== "pending" && status !== "cancelled"
   const shippedStatuses: OrderStatus[] = ["shipped", "delivered", "refunded", "partially_refunded"]
   const shipped = shippedStatuses.includes(status)
   const delivered = status === "delivered" || (shipped && status !== "shipped")
   const carrier = rand.pick(carriers)
-  const trackingNumber = shipped ? `1Z${rand.int(100000, 999999)}${rand.int(1000000, 9999999)}` : undefined
+  const trackingNumber = shipped ? carrier.number() : undefined
   const paidAt = paid ? addHours(createdAt, 0.05) : undefined
   const shippedAt = shipped && paidAt ? addHours(paidAt, express ? 20 : 34) : undefined
   const deliveredAt = delivered && shippedAt ? addHours(shippedAt, express ? 30 : 70) : undefined
@@ -127,7 +131,6 @@ function makeOrder(customer: Customer, items: OrderItem[], age: number, status: 
     shippingAddress: addressFor(customer),
     carrier: shipped ? carrier.name : undefined,
     trackingNumber,
-    trackingUrl: trackingNumber ? carrier.url(trackingNumber) : undefined,
     accessToken: `tok_${sequence.toString(36)}${rand.int(100000, 999999).toString(36)}`,
     createdAt,
     paidAt,

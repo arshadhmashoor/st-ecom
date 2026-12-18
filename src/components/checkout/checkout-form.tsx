@@ -1,11 +1,12 @@
 "use client"
 
-import { FlaskConicalIcon, LockIcon, ShoppingBagIcon, TriangleAlertIcon } from "lucide-react"
+import { CreditCardIcon, FlaskConicalIcon, InfoIcon, LockIcon, ShoppingBagIcon, TriangleAlertIcon } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useState, useSyncExternalStore, type FormEvent } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react"
 
+import { DistrictSelect } from "@/components/forms/district-select"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
@@ -41,23 +42,37 @@ function Section({ step, title, children }: { step: number; title: string; child
   )
 }
 
+/** What happened on Stripe's page, from the return and cancel links (?payment=…). */
+const paymentNotices: Record<string, string> = {
+  cancelled: "Payment cancelled. Nothing was charged, and your cart is just as you left it.",
+  incomplete: "The payment wasn't completed, so nothing was charged. Your cart is just as you left it.",
+  error:
+    "We couldn't confirm your payment just now. If Stripe took it, your order is safe and its confirmation will follow; otherwise, try again.",
+}
+
 const lineLabel = (l: CartLine) => (l.variantName && l.variantName !== "Default" ? `${l.name} (${l.variantName})` : l.name)
 
 /**
  * Contact, shipping address and delivery, then "Place order". The server re-prices the cart and
  * takes the stock; if anything changed meanwhile the cart updates itself and the shopper reviews it.
- * Tax appears only when the admin has turned it on.
+ * Tax appears only when the admin has turned it on. With Stripe connected the shopper then pays on
+ * Stripe's page, and the cart is kept until the receipt opens.
  */
 export function CheckoutForm({
   user,
   savedAddress,
   tax: initialTax,
+  payments,
 }: {
   user: { name: string; email: string } | null
   savedAddress?: Address
   tax: TaxSettings
+  /** "stripe": pay on Stripe Checkout (test mode). "simulated": no Stripe keys, so a test payment is recorded. */
+  payments: "stripe" | "simulated"
 }) {
   const router = useRouter()
+  const paymentNotice = paymentNotices[useSearchParams().get("payment") ?? ""]
+  const [noticeDismissed, setNoticeDismissed] = useState(false)
   const hydrated = useHydrated()
   const { lines, subtotalCents, count } = useCart()
   const [method, setMethod] = useState<ShippingMethod>("standard")
@@ -71,6 +86,13 @@ export function CheckoutForm({
 
   const { shippingCents, taxCents, totalCents } = orderTotals(subtotalCents, method, tax)
 
+  // Coming back with the browser's Back button from Stripe restores this page from memory: show the form again.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => e.persisted && setPlaced(false)
+    window.addEventListener("pageshow", onShow)
+    return () => window.removeEventListener("pageshow", onShow)
+  }, [])
+
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
@@ -82,7 +104,7 @@ export function CheckoutForm({
       city: get("city"),
       state: get("state"),
       postalCode: get("postalCode"),
-      country: "US" as const,
+      country: "LK" as const,
     }
 
     const next: Errors = {}
@@ -102,6 +124,7 @@ export function CheckoutForm({
     }
 
     setProblem(null)
+    setNoticeDismissed(true)
     setPlacing(true)
     try {
       const res = await placeOrder({
@@ -122,6 +145,11 @@ export function CheckoutForm({
         return
       }
       setPlaced(true)
+      if (res.data.paymentUrl) {
+        // Off to Stripe. The cart stays until the receipt opens, in case the shopper comes back without paying.
+        window.location.assign(res.data.paymentUrl)
+        return
+      }
       router.push(`/checkout/success?order=${res.data.orderNumber}&token=${encodeURIComponent(res.data.token)}`)
       clearCart()
     } catch {
@@ -135,7 +163,7 @@ export function CheckoutForm({
     return placed ? (
       <div className="flex flex-col items-center gap-4 py-24 text-center" role="status">
         <Spinner className="size-8 text-brand" />
-        <p className="text-lg">Order placed. Opening your receipt…</p>
+        <p className="text-lg">{payments === "stripe" ? "Taking you to Stripe's secure payment page…" : "Order placed. Opening your receipt…"}</p>
       </div>
     ) : (
       <CheckoutSkeleton />
@@ -186,6 +214,12 @@ export function CheckoutForm({
   return (
     <form noValidate onSubmit={onSubmit} className="grid gap-8 lg:grid-cols-[1fr_26rem] lg:gap-12">
       <div className="min-w-0 space-y-6">
+        {!problem && paymentNotice && !noticeDismissed && (
+          <div role="status" className="flex gap-3 rounded-2xl border border-border bg-secondary/70 p-4 text-sm">
+            <InfoIcon className="mt-0.5 size-4 shrink-0 text-brand" />
+            <p className="font-medium">{paymentNotice}</p>
+          </div>
+        )}
         {problem && (
           <div role="alert" className="flex gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
             <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
@@ -224,25 +258,39 @@ export function CheckoutForm({
 
         <Section step={2} title="Shipping address">
           {input("name", "Full name", { autoComplete: "name", defaultValue: savedAddress?.name ?? user?.name })}
-          {input("line1", "Street address", { autoComplete: "address-line1", defaultValue: savedAddress?.line1 })}
-          {input("line2", "Apartment, suite (optional)", { autoComplete: "address-line2", defaultValue: savedAddress?.line2 })}
-          <div className="grid gap-5 sm:grid-cols-[1fr_6rem_8rem]">
-            {input("city", "City", { autoComplete: "address-level2", defaultValue: savedAddress?.city })}
-            {input("state", "State", {
-              autoComplete: "address-level1",
-              placeholder: "NY",
-              maxLength: 2,
-              className: "h-11 uppercase",
-              defaultValue: savedAddress?.state,
-            })}
-            {input("postalCode", "ZIP code", {
+          {input("line1", "Street address", {
+            autoComplete: "address-line1",
+            placeholder: "No. 25, Galle Road",
+            defaultValue: savedAddress?.line1,
+          })}
+          {input("line2", "Apartment, floor or landmark (optional)", {
+            autoComplete: "address-line2",
+            placeholder: "e.g. 3rd floor, near the clock tower",
+            defaultValue: savedAddress?.line2,
+          })}
+          <div className="grid gap-5 sm:grid-cols-[1fr_10rem_8rem]">
+            {input("city", "City or town", { autoComplete: "address-level2", placeholder: "Colombo 03", defaultValue: savedAddress?.city })}
+            <Field data-invalid={!!errors.state}>
+              <FieldLabel htmlFor="checkout-state">District</FieldLabel>
+              <DistrictSelect
+                id="checkout-state"
+                name="state"
+                autoComplete="address-level1"
+                aria-invalid={!!errors.state}
+                defaultValue={savedAddress?.state}
+                onChange={() => errors.state && setErrors((e) => ({ ...e, state: undefined }))}
+              />
+              <FieldError errors={err("state")} />
+            </Field>
+            {input("postalCode", "Postal code", {
               autoComplete: "postal-code",
               inputMode: "numeric",
-              maxLength: 10,
+              placeholder: "00300",
+              maxLength: 5,
               defaultValue: savedAddress?.postalCode,
             })}
           </div>
-          <p className="text-xs text-muted-foreground">We ship within the United States.</p>
+          <p className="text-xs text-muted-foreground">We deliver anywhere in {siteConfig.country.name}.</p>
           {user && (
             <div className="flex items-center gap-2.5">
               <Checkbox id="save-address" checked={saveAsDefault} onCheckedChange={(v) => setSaveAsDefault(v === true)} />
@@ -278,13 +326,33 @@ export function CheckoutForm({
         </Section>
 
         <Section step={4} title="Payment">
-          <div className="flex gap-3 rounded-2xl bg-secondary/70 p-4 text-sm">
-            <FlaskConicalIcon className="mt-0.5 size-4 shrink-0 text-brand" />
-            <p className="text-muted-foreground">
-              <span className="font-medium text-foreground">Test mode: no payment details needed.</span> This is a portfolio
-              store, so placing an order records a simulated test payment. No card is charged and nothing ships.
-            </p>
-          </div>
+          {payments === "stripe" ? (
+            <div className="space-y-3 text-sm">
+              <div className="flex gap-3 rounded-2xl bg-secondary/70 p-4">
+                <CreditCardIcon className="mt-0.5 size-4 shrink-0 text-brand" />
+                <p className="text-muted-foreground">
+                  <span className="font-medium text-foreground">You&apos;ll pay on Stripe&apos;s secure page</span> after you
+                  continue. Your card details go to Stripe, never to this store.
+                </p>
+              </div>
+              <div className="flex gap-3 rounded-2xl border border-dashed border-border p-4">
+                <FlaskConicalIcon className="mt-0.5 size-4 shrink-0 text-brand" />
+                <p className="text-muted-foreground">
+                  <span className="font-medium text-foreground">Test mode:</span> no real money moves. Pay with the test card{" "}
+                  <span className="font-mono text-foreground">4242 4242 4242 4242</span>, any future expiry date and any
+                  CVC.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex gap-3 rounded-2xl bg-secondary/70 p-4 text-sm">
+              <FlaskConicalIcon className="mt-0.5 size-4 shrink-0 text-brand" />
+              <p className="text-muted-foreground">
+                <span className="font-medium text-foreground">Test mode: no payment details needed.</span> This is a
+                portfolio store, so placing an order records a simulated test payment. No card is charged and nothing ships.
+              </p>
+            </div>
+          )}
         </Section>
       </div>
 
@@ -316,7 +384,7 @@ export function CheckoutForm({
         </ul>
         <dl className="space-y-2 border-t border-border pt-4 text-sm">
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">Subtotal ({count} items)</dt>
+            <dt className="text-muted-foreground">Subtotal ({count} {count === 1 ? "item" : "items"})</dt>
             <dd className="tabular-nums">{formatPrice(subtotalCents)}</dd>
           </div>
           <div className="flex justify-between">
@@ -336,7 +404,13 @@ export function CheckoutForm({
         </dl>
         <Button type="submit" size="lg" className="h-12 w-full text-sm" disabled={placing}>
           {placing ? <Spinner data-icon="inline-start" /> : <LockIcon data-icon="inline-start" />}
-          {placing ? "Placing your order…" : `Place order · ${formatPrice(totalCents)}`}
+          {placing
+            ? payments === "stripe"
+              ? "Opening secure payment…"
+              : "Placing your order…"
+            : payments === "stripe"
+              ? `Continue to payment · ${formatPrice(totalCents)}`
+              : `Place order · ${formatPrice(totalCents)}`}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
           By placing an order you agree to the{" "}

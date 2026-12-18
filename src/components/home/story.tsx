@@ -4,6 +4,7 @@ import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
 import { storyImage } from "@/lib/mock/catalog"
+import { freeShippingFrom } from "@/lib/shipping-copy"
 
 const promises = [
   {
@@ -14,7 +15,7 @@ const promises = [
   {
     icon: TruckIcon,
     title: "Fast, tracked delivery",
-    body: "Dispatched within a day, and free across the US over $100.",
+    body: `Dispatched within a day, and free anywhere in Sri Lanka from ${freeShippingFrom}.`,
   },
   {
     icon: HeadsetIcon,

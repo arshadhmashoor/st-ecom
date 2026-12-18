@@ -99,7 +99,8 @@ export function CustomersTable({ rows }: { rows: CustomerRow[] }) {
                   </div>
                 </TableCell>
                 <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                  {c.city}, {c.state}
+                  {/* City, then the district when it isn't simply the same name (e.g. "Nugegoda, Colombo"). */}
+                  {[c.city, c.state].filter((v, i, all) => v && !(i === 1 && all[0]?.startsWith(v))).join(", ")}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{c.orderCount}</TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{formatPrice(c.totalSpentCents)}</TableCell>

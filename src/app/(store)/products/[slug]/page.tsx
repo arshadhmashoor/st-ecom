@@ -12,6 +12,7 @@ import { Breadcrumbs } from "@/components/store/page-header"
 import { Rating } from "@/components/store/rating"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { siteConfig } from "@/config/site"
+import { freeShippingFrom, shippingSummary } from "@/lib/shipping-copy"
 import { findCategory } from "@/lib/categories"
 import { minPrice, totalStock, variantPrice } from "@/lib/product"
 import { getProductBySlug, getProductReviews, getProductSlugs, getRelatedProducts } from "@/server/queries/catalog"
@@ -31,7 +32,11 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
 }
 
 const perks = [
-  { icon: TruckIcon, title: "Free shipping over $100", body: "Standard delivery in 3–6 business days." },
+  {
+    icon: TruckIcon,
+    title: `Free delivery from ${freeShippingFrom}`,
+    body: `Island-wide, in ${siteConfig.shipping.options[0].minDays}–${siteConfig.shipping.options[0].maxDays} business days.`,
+  },
   { icon: RotateCcwIcon, title: "30-day returns", body: "Changed your mind? Send it back for free." },
   { icon: ShieldCheckIcon, title: "1-year warranty", body: "Every product is quality checked before it ships." },
 ]
@@ -169,7 +174,7 @@ async function ProductDetails({ params }: { params: PageProps<"/products/[slug]"
               <AccordionItem value="shipping">
                 <AccordionTrigger>Shipping & returns</AccordionTrigger>
                 <AccordionContent className="space-y-2 text-muted-foreground">
-                  <p>Standard shipping is $5.99 (free on orders over $100) and arrives in 3–6 business days. Express is $14.99 and arrives in 1–2 business days.</p>
+                  <p>{shippingSummary}</p>
                   <p>
                     Return anything within 30 days for a full refund. <Link href="/legal/terms#shipping" className="underline underline-offset-4 hover:text-brand">Read the full policy</Link>.
                   </p>

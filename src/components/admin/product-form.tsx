@@ -30,12 +30,12 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { categoryTree } from "@/config/categories"
+import { toAmountInput } from "@/lib/money"
 import { productFormSchema, slugify, type ProductFormValues as Values } from "@/lib/product-schema"
 import type { Product } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { deleteProduct, saveProduct } from "@/server/actions/admin-products"
 
-const toDollars = (cents?: number) => (cents === undefined ? "" : (cents / 100).toFixed(2))
 
 function defaults(p?: Product): Values {
   return {
@@ -48,15 +48,15 @@ function defaults(p?: Product): Values {
     categorySlug: p?.categorySlug ?? "",
     featured: p?.featured ?? false,
     tags: p?.tags.join(", ") ?? "",
-    price: toDollars(p?.basePriceCents),
-    compareAt: toDollars(p?.compareAtPriceCents),
+    price: toAmountInput(p?.basePriceCents),
+    compareAt: toAmountInput(p?.compareAtPriceCents),
     optionLabel: p?.optionLabel ?? "",
     variants: p?.variants.map((v) => ({
       id: v.id,
       name: v.name,
       sku: v.sku,
       colorHex: v.colorHex ?? "",
-      price: toDollars(v.priceCents),
+      price: toAmountInput(v.priceCents),
       stock: v.stock,
     })) ?? [{ id: "new-1", name: "", sku: "", colorHex: "", price: "", stock: 0 }],
     specs: p?.specs ?? [{ label: "", value: "" }],
@@ -483,9 +483,9 @@ export function ProductForm({ product }: { product?: Product & { hasOrders?: boo
                   </FieldLabel>
                   <InputGroup className="h-10">
                     <InputGroupAddon>
-                      <InputGroupText>$</InputGroupText>
+                      <InputGroupText>Rs.</InputGroupText>
                     </InputGroupAddon>
-                    <InputGroupInput id={path} inputMode="decimal" placeholder={path === "compareAt" ? "e.g. 499.00" : "e.g. 449.00"} aria-required={path === "price"} aria-invalid={!!err(path)} className="tabular-nums" {...form.register(path)} />
+                    <InputGroupInput id={path} inputMode="decimal" placeholder={path === "compareAt" ? "e.g. 149990" : "e.g. 134990"} aria-required={path === "price"} aria-invalid={!!err(path)} className="tabular-nums" {...form.register(path)} />
                   </InputGroup>
                 </Field>
               ))}

@@ -6,8 +6,11 @@ export const siteConfig = {
   description:
     "Ceylon Royal Mobile is a premium online store for smartphones and mobile accessories: chargers, cables, earbuds, headphones, speakers, cases, tempered glass and more.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  currency: "USD",
-  locale: "en-US",
+  /** Prices are in Sri Lankan rupees, stored as integer cents (1/100 rupee) like any two-decimal currency. */
+  currency: "LKR",
+  locale: "en-LK",
+  /** The store is in Sri Lanka and delivers only within it. */
+  country: { code: "LK", name: "Sri Lanka" },
   /** `title` is used in the mobile menu, `shortTitle` in the desktop nav bar. */
   nav: [
     { title: "Shop all", shortTitle: "Shop all", href: "/shop" },
@@ -34,10 +37,11 @@ export const siteConfig = {
     ],
   },
   shipping: {
-    freeThresholdCents: 10_000,
+    /** Standard delivery is free from Rs. 25,000. */
+    freeThresholdCents: 2_500_000,
     options: [
-      { id: "standard", label: "Standard", amountCents: 599, minDays: 3, maxDays: 6 },
-      { id: "express", label: "Express", amountCents: 1499, minDays: 1, maxDays: 2 },
+      { id: "standard", label: "Standard", amountCents: 45_000, minDays: 2, maxDays: 5 },
+      { id: "express", label: "Express", amountCents: 125_000, minDays: 1, maxDays: 2 },
     ],
   },
   links: {
