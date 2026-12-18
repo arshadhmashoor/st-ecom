@@ -6,6 +6,11 @@ import { addressSchema } from "@/lib/validation"
 
 export const MAX_PER_LINE = 10
 export const MAX_LINES = 30
+/**
+ * The largest order that can be placed online (Rs. 10,000,000). Order totals are stored as 32-bit
+ * cents, which top out near Rs. 21 million, so this keeps a full cart well inside that.
+ */
+export const MAX_ORDER_CENTS = 1_000_000_000
 
 export const checkoutSchema = z.object({
   /** Guests only: a signed-in shopper's order goes to their account email. */

@@ -12,7 +12,7 @@ import { siteConfig } from "@/config/site"
 
 import { db, schema, transaction } from "@/db"
 import { getCurrentUser } from "@/lib/auth/session"
-import { checkoutSchema, emailSchema, type CartIssue } from "@/lib/checkout"
+import { checkoutSchema, emailSchema, MAX_ORDER_CENTS, type CartIssue } from "@/lib/checkout"
 import { formatPrice } from "@/lib/money"
 import { formatTaxRate, orderTotals, type TaxSettings } from "@/lib/pricing"
 import { CATALOG_TAG } from "@/server/queries/catalog"
@@ -27,12 +27,6 @@ export type PlaceOrderResult =
 
 /** Orders and Stripe both use the store's currency in lower case: "lkr". */
 const CURRENCY = siteConfig.currency.toLowerCase()
-
-/**
- * The largest order that can be placed online (Rs. 10,000,000). Order totals are stored as 32-bit
- * cents, which top out near Rs. 21 million, so this keeps a full cart well inside that.
- */
-const MAX_ORDER_CENTS = 1_000_000_000
 
 /** Stock ran out between loading the cart and reserving it; the transaction rolls back. */
 class StockConflict extends Error {
