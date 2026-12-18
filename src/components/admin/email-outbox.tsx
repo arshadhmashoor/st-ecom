@@ -67,7 +67,10 @@ function RetryButton({ email }: { email: EmailLogEntry }) {
         start(async () => {
           try {
             const res = await retryEmail({ id: email.id })
-            if (res.ok) toast.success(`Queued again for ${email.to}`, { description: "It's at the top of the outbox." })
+            if (res.ok)
+              toast.success(res.data.sent ? `Sent again to ${email.to}` : `Queued again for ${email.to}`, {
+                description: res.data.sent ? "Check that inbox; it's also at the top of the outbox." : "It's at the top of the outbox.",
+              })
             else toast.error("Couldn't retry the email", { description: res.error })
           } catch {
             toast.error("Couldn't reach the server", { description: "Check your connection and try again." })

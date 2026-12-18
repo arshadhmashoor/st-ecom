@@ -10,7 +10,7 @@ import { formatPrice } from "@/lib/money"
 import { allowedTransitions, canRefund, orderStatusLabel } from "@/lib/orders"
 import { done, fail, type ActionResult } from "@/server/actions/result"
 import { CATALOG_TAG } from "@/server/queries/catalog"
-import { orderEmails, recordOrderEmail } from "@/server/services/emails"
+import { deliverEmails, orderEmails, recordOrderEmail } from "@/server/services/emails"
 
 /** Every admin action checks the role itself: being on an admin page proves nothing. */
 async function adminId(): Promise<string | null> {
@@ -79,7 +79,7 @@ export async function updateOrderStatus(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details and try again.")
   const data = parsed.data
 
-  const result = await transaction(async (tx): Promise<ActionResult & { restocked?: boolean }> => {
+  const result = await transaction(async (tx): Promise<ActionResult & { restocked?: boolean; emailId?: string }> => {
     const order = await lockOrder(tx, data.orderId)
     if (!order) return fail("That order no longer exists.")
     if (!allowedTransitions(order.status).includes(data.status)) {
@@ -89,6 +89,7 @@ export async function updateOrderStatus(input: unknown): Promise<ActionResult> {
     const now = new Date()
     let note = data.note ?? ""
     let restocked = false
+    let emailId: string | undefined
     if (data.status === "shipped") {
       await tx
         .update(schema.orders)
@@ -102,11 +103,11 @@ export async function updateOrderStatus(input: unknown): Promise<ActionResult> {
         })
         .where(eq(schema.orders.id, order.id))
       note ||= `Shipped with ${data.carrier} · ${data.trackingNumber}`
-      await recordOrderEmail(tx, order, orderEmails.shipped(order, data.carrier, data.trackingNumber))
+      emailId = await recordOrderEmail(tx, order, orderEmails.shipped(order, data.carrier, data.trackingNumber))
     } else if (data.status === "delivered") {
       await tx.update(schema.orders).set({ status: "delivered", deliveredAt: now, updatedAt: now }).where(eq(schema.orders.id, order.id))
       note ||= "Delivered"
-      await recordOrderEmail(tx, order, orderEmails.delivered(order))
+      emailId = await recordOrderEmail(tx, order, orderEmails.delivered(order))
     } else if (data.status === "cancelled") {
       const wasPaid = order.paidAt !== null
       const refund = wasPaid ? order.totalCents - order.refundedCents : 0
@@ -116,17 +117,18 @@ export async function updateOrderStatus(input: unknown): Promise<ActionResult> {
         .where(eq(schema.orders.id, order.id))
       restocked = await restockItems(tx, order.id, actorId, "release")
       note ||= wasPaid ? `Cancelled; ${formatPrice(refund)} refunded and items restocked` : "Cancelled; items restocked"
-      if (wasPaid) await recordOrderEmail(tx, order, orderEmails.refunded(order, refund, true))
+      if (wasPaid) emailId = await recordOrderEmail(tx, order, orderEmails.refunded(order, refund, true))
     } else {
       await tx.update(schema.orders).set({ status: data.status, updatedAt: now }).where(eq(schema.orders.id, order.id))
       note ||= "Packing your order"
     }
     await tx.insert(schema.orderEvents).values({ orderId: order.id, status: data.status, note, actorId, createdAt: now })
-    return { ...done(), restocked }
+    return { ...done(), restocked, emailId }
   })
 
   if (!result.ok) return result
   if (result.restocked) updateTag(CATALOG_TAG)
+  await deliverEmails([result.emailId])
   refresh()
   return done()
 }
@@ -151,7 +153,7 @@ export async function refundOrder(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fail("Enter a refund amount in dollars and cents.")
   const { orderId, amountCents, reason, restock } = parsed.data
 
-  const result = await transaction(async (tx): Promise<ActionResult & { restocked?: boolean }> => {
+  const result = await transaction(async (tx): Promise<ActionResult & { restocked?: boolean; emailId?: string }> => {
     const order = await lockOrder(tx, orderId)
     if (!order) return fail("That order no longer exists.")
     if (!canRefund(order.status)) return fail(`A ${orderStatusLabel[order.status].toLowerCase()} order can't be refunded.`)
@@ -173,12 +175,13 @@ export async function refundOrder(input: unknown): Promise<ActionResult> {
       actorId,
       createdAt: now,
     })
-    await recordOrderEmail(tx, order, orderEmails.refunded(order, amountCents))
-    return { ...done(), restocked }
+    const emailId = await recordOrderEmail(tx, order, orderEmails.refunded(order, amountCents))
+    return { ...done(), restocked, emailId }
   })
 
   if (!result.ok) return result
   if (result.restocked) updateTag(CATALOG_TAG)
+  await deliverEmails([result.emailId])
   refresh()
   return done()
 }

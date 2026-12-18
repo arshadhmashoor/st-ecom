@@ -14,7 +14,7 @@ Ceylon Royal Mobile is a premium, responsive online store for smartphones and mo
 | Auth | **Neon Auth** (managed Better Auth) — email/password + Google |
 | Media | **ImageKit** — image/video uploads, CDN, on-the-fly transforms |
 | Payments | Simulated test payments today; **Stripe Checkout** (test mode) + webhooks next |
-| Email | In-app email outbox; **Resend** (sandbox) delivery next |
+| Email | **Resend** (sandbox: delivered to the store owner's inbox) + in-app email outbox |
 | Quality | Vitest, Playwright, GitHub Actions CI, Sentry, Vercel Analytics |
 
 ## Features (roadmap)
@@ -27,8 +27,8 @@ Ceylon Royal Mobile is a premium, responsive online store for smartphones and mo
 - [x] Checkout: server-side re-pricing, stock taken in one transaction (no overselling), guest or account orders, saved addresses
 - [x] Account: order history with a status timeline and tracking, wishlist, saved address and email preferences; guest order lookup
 - [x] Admin: sales dashboard, products with variants and ImageKit uploads, inventory with an adjustment log, order fulfilment and refunds, review moderation, customers, email outbox, and a tax switch with a configurable rate (off by default)
+- [x] Order emails through Resend: confirmation, shipping, delivery and refund emails; the sandbox delivers to the owner's inbox and every email is kept in the outbox (test button in Admin › Settings)
 - [ ] Stripe Checkout with webhooks (the checkout already reserves stock and re-prices on the server)
-- [ ] Transactional emails delivered through Resend (they're recorded in the outbox today)
 - [ ] Carts saved to the account and merged on sign-in
 - [ ] Tests (Vitest, Playwright) and CI
 - [ ] **v2:** AI shopping assistant, visual search, AI descriptions and comparisons

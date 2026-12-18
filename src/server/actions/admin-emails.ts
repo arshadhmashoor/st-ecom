@@ -6,13 +6,14 @@ import { z } from "zod"
 
 import { db, schema } from "@/db"
 import { getCurrentUser } from "@/lib/auth/session"
-import { done, fail, type ActionResult } from "@/server/actions/result"
+import { fail, ok, type ActionResult } from "@/server/actions/result"
+import { deliverEmails } from "@/server/services/emails"
 
 /**
- * Queues a failed email again as a new outbox entry; the failed attempt stays in the log. Delivery
- * isn't connected yet, so the new entry is recorded as "logged", like every other email.
+ * Queues a failed email again as a new outbox entry and sends it when it's addressed to the store
+ * owner's inbox (the only one Resend's sandbox reaches). The failed attempt stays in the log.
  */
-export async function retryEmail(input: unknown): Promise<ActionResult> {
+export async function retryEmail(input: unknown): Promise<ActionResult<{ sent: boolean }>> {
   const user = await getCurrentUser()
   if (user?.role !== "admin") return fail("Only store admins can do that. Sign in again with an admin account.")
   const parsed = z.object({ id: z.uuid() }).safeParse(input)
@@ -22,7 +23,9 @@ export async function retryEmail(input: unknown): Promise<ActionResult> {
   if (!email) return fail("That email couldn't be found.")
   if (email.status !== "failed") return fail("Only failed emails can be retried.")
 
-  await db().insert(schema.emailLog).values({
+  const [copy] = await db()
+    .insert(schema.emailLog)
+    .values({
     toAddress: email.toAddress,
     subject: email.subject,
     template: email.template,
@@ -30,7 +33,9 @@ export async function retryEmail(input: unknown): Promise<ActionResult> {
     userId: email.userId,
     status: "logged",
     preview: email.preview,
-  })
+    })
+    .returning({ id: schema.emailLog.id })
+  const sent = await deliverEmails([copy.id])
   refresh()
-  return done()
+  return ok({ sent: sent > 0 })
 }

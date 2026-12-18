@@ -12,7 +12,7 @@ import { formatPrice } from "@/lib/money"
 import { orderTotals, type TaxSettings } from "@/lib/pricing"
 import { CATALOG_TAG } from "@/server/queries/catalog"
 import { getCurrentTax } from "@/server/queries/settings"
-import { orderEmails, recordOrderEmail } from "@/server/services/emails"
+import { deliverEmails, orderEmails, recordOrderEmail } from "@/server/services/emails"
 
 export type PlaceOrderResult =
   | { ok: true; data: { orderNumber: string; token: string } }
@@ -148,7 +148,7 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
   const token = randomBytes(18).toString("base64url")
 
   try {
-    const orderNumber = await transaction(async (tx) => {
+    const { orderNumber, emailId } = await transaction(async (tx) => {
       /* Take the stock; any line that can't be covered any more aborts the whole order. */
       const short: string[] = []
       for (const it of items) {
@@ -229,7 +229,7 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
         customerName: address.name,
         userId: user?.id ?? null,
       }
-      await recordOrderEmail(tx, ref, orderEmails.confirmation({ ...ref, totalCents: totals.totalCents }))
+      const emailId = await recordOrderEmail(tx, ref, orderEmails.confirmation({ ...ref, totalCents: totals.totalCents }))
 
       if (user && saveAddress) {
         await tx
@@ -240,11 +240,13 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
             set: { address, updatedAt: sql`now()` },
           })
       }
-      return order.orderNumber
+      return { orderNumber: order.orderNumber, emailId }
     })
 
     // Stock changed: product pages and cards show the new levels.
     updateTag(CATALOG_TAG)
+    // The order is saved; the confirmation goes out now (only to the store owner's inbox in the sandbox).
+    await deliverEmails([emailId])
     return { ok: true, data: { orderNumber, token } }
   } catch (error) {
     if (!(error instanceof StockConflict)) throw error
