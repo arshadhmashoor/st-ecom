@@ -1,6 +1,6 @@
 # Ceylon Royal Mobile: a full-stack e-commerce store for phones & mobile accessories
 
-> **Live demo:** [st-ecom-ver.vercel.app](https://st-ecom-ver.vercel.app) · A Sri Lankan store: prices are in **rupees (LKR)** and delivery is island-wide. Payments run on **Stripe Checkout in test mode**: pay with the test card `4242 4242 4242 4242` (any future expiry date, any CVC). Nothing is charged.
+> **Live demo:** [ceylon-royal-mobile.vercel.app](https://ceylon-royal-mobile.vercel.app) · A Sri Lankan store: prices are in **rupees (LKR)** and delivery is island-wide. Payments run on **Stripe Checkout in test mode**: pay with the test card `4242 4242 4242 4242` (any future expiry date, any CVC). Nothing is charged.
 
 Ceylon Royal Mobile is a premium, responsive online store for smartphones and mobile accessories (chargers, cables, earbuds, headphones, speakers, cases, tempered glass and more), built as a full-stack portfolio project. It covers the whole commerce loop on a real database: catalog, search and filters, product variants, cart, checkout with stock control, order tracking, verified reviews and a private admin dashboard with inventory and sales analytics.
 

@@ -3,15 +3,14 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
 
+import { AdminAccountMenu } from "@/components/admin/admin-account-menu"
 import { AdminSidebar } from "@/components/admin/admin-sidebar"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { requireAdmin } from "@/lib/auth/session"
-import { initials } from "@/lib/format"
 import { getAdminCounts } from "@/server/queries/orders"
 
 export const metadata: Metadata = {
@@ -52,15 +51,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
                 <ExternalLinkIcon data-icon="inline-end" />
               </Link>
             </Button>
-            <div className="flex items-center gap-2.5 pl-1">
-              <Avatar className="size-8">
-                <AvatarFallback className="bg-primary text-xs text-primary-foreground">{initials(user.name)}</AvatarFallback>
-              </Avatar>
-              <div className="hidden text-sm leading-tight md:block">
-                <p className="font-medium">{user.name}</p>
-                <p className="text-xs text-muted-foreground">Store admin</p>
-              </div>
-            </div>
+            <AdminAccountMenu user={{ name: user.name, email: user.email }} counts={counts} />
           </div>
         </header>
         <div className="mx-auto w-full max-w-7xl flex-1 p-4 pb-16 md:p-8">
