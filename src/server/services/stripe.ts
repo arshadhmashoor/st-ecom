@@ -6,13 +6,14 @@ let client: Stripe | null | undefined
 
 /**
  * The Stripe client, or null when there's no usable key: checkout then falls back to a simulated
- * test payment. Only test-mode keys are accepted, so a live key can never charge a real card here.
+ * test payment. Only test-mode keys are accepted (a secret key, sk_test_, or a restricted key,
+ * rk_test_), so a live key can never charge a real card here.
  */
 export function stripe(): Stripe | null {
   if (client === undefined) {
     const key = process.env.STRIPE_SECRET_KEY?.trim() ?? ""
     // "sk_test_xxx" in .env.example is a placeholder, not a key.
-    client = /^sk_test_[A-Za-z0-9]{20,}$/.test(key) ? new Stripe(key, { appInfo: { name: "Ceylon Royal Mobile" } }) : null
+    client = /^[sr]k_test_[A-Za-z0-9]{20,}$/.test(key) ? new Stripe(key, { appInfo: { name: "Ceylon Royal Mobile" } }) : null
   }
   return client
 }
